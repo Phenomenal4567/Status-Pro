@@ -9,6 +9,7 @@ const eslintConfig = [
       'public/ffmpeg/**',
       'public/sw.js',
       'tests/fixtures/generated/**',
+      'benchmarks/**',
       'scripts/**',
     ],
   },

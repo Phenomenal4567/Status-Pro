@@ -4,11 +4,10 @@ import React, { useEffect, useMemo, useState } from 'react';
 import {
   Share2,
   Download,
-  CheckCircle2,
-  Info,
-  AlertCircle,
+  Check,
   ChevronDown,
   ChevronUp,
+  RotateCcw,
 } from 'lucide-react';
 import { formatBytes, formatDuration } from '@/lib/media/naming';
 import {
@@ -130,22 +129,23 @@ export function ExportActionsCard({
   };
 
   return (
-    <section className="rounded-3xl border border-emerald-500/25 bg-[#121816] p-4 space-y-4">
-      <div className="flex items-start justify-between gap-3">
-        <div className="flex items-center gap-2.5">
-          <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-emerald-500/15 text-emerald-400">
-            <CheckCircle2 className="h-5 w-5" />
+    <section className="rounded-2xl border border-white/[0.1] bg-[#141619] overflow-hidden">
+      {/* Studio header */}
+      <div className="flex items-center justify-between gap-3 border-b border-white/[0.07] px-4 py-3.5">
+        <div className="flex items-center gap-2.5 min-w-0">
+          <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-[#159969]/18 text-[#2cc289]">
+            <Check className="h-4 w-4 stroke-[2.25]" />
           </span>
-          <div>
-            <h3 className="text-base font-semibold text-white">{title}</h3>
-            <p className="text-xs text-zinc-400">
+          <div className="min-w-0">
+            <h3 className="text-[15px] font-semibold tracking-[-0.01em] text-[#f3f4f6]">{title}</h3>
+            <p className="text-[12px] text-[#9ca3af] tabular-nums">
               {outputs.length === 1
                 ? `${formatBytes(totalOutSize)}${
                     deltaPct !== null
                       ? ` (${deltaPct <= 0 ? `${deltaPct}%` : `+${deltaPct}%`} vs original)`
                       : ''
                   }`
-                : `${outputs.length} files • ${formatBytes(totalOutSize)} total`}
+                : `${outputs.length} files · ${formatBytes(totalOutSize)} total`}
             </p>
           </div>
         </div>
@@ -153,23 +153,21 @@ export function ExportActionsCard({
           <button
             type="button"
             onClick={onReset}
-            className="rounded-xl border border-white/10 px-3 py-1.5 text-xs font-medium text-zinc-300 active:bg-white/5"
+            className="inline-flex min-h-[34px] shrink-0 items-center gap-1.5 rounded-lg border border-white/[0.1] bg-[#1b1e22] px-2.5 text-[12px] font-medium text-[#d1d5db] active:bg-white/[0.08]"
           >
-            New File
+            <RotateCcw className="h-3.5 w-3.5" />
+            New
           </button>
         )}
       </div>
 
       {/* Output previews */}
-      <div className="space-y-3">
+      <div className="divide-y divide-white/[0.07]">
         {outputs.map((item, idx) => {
           const isVideo = item.mimeType.startsWith('video/');
           const previewUrl = previewUrls[idx];
           return (
-            <div
-              key={`${item.filename}-${idx}`}
-              className="rounded-2xl border border-white/[0.07] bg-[#0b0e0d] p-3 space-y-2.5"
-            >
+            <div key={`${item.filename}-${idx}`} className="p-4 space-y-3">
               {previewUrl && isVideo && (
                 <video
                   src={previewUrl}
@@ -182,18 +180,18 @@ export function ExportActionsCard({
                 <img
                   src={previewUrl}
                   alt={item.filename}
-                  className="max-h-72 w-full rounded-xl bg-black/50 object-contain"
+                  className="max-h-72 w-full rounded-xl bg-[#0b0c0e] object-contain"
                 />
               )}
 
-              <div className="flex items-center justify-between gap-2 text-xs">
+              <div className="flex items-center justify-between gap-3">
                 <div className="min-w-0">
-                  <p className="truncate font-medium text-zinc-100">{item.filename}</p>
-                  <p className="text-[11px] text-zinc-400">
+                  <p className="truncate text-[13px] font-medium text-[#f3f4f6]">{item.filename}</p>
+                  <p className="mt-0.5 text-[12px] text-[#9ca3af] tabular-nums">
                     {formatBytes(item.blob.size)}
-                    {item.width && item.height ? ` • ${item.width}×${item.height}` : ''}
-                    {item.durationSec !== undefined ? ` • ${formatDuration(item.durationSec)}` : ''}
-                    {` • ${item.engineUsed}`}
+                    {item.width && item.height ? ` · ${item.width}×${item.height}` : ''}
+                    {item.durationSec !== undefined ? ` · ${formatDuration(item.durationSec)}` : ''}
+                    {` · ${item.engineUsed}`}
                   </p>
                 </div>
 
@@ -203,109 +201,105 @@ export function ExportActionsCard({
                       <button
                         type="button"
                         onClick={() => handleShareSingle(idx)}
-                        className="rounded-xl bg-emerald-500/15 px-2.5 py-2 text-xs font-medium text-emerald-300"
+                        className="flex h-9 w-9 items-center justify-center rounded-lg bg-[#159969]/18 text-[#2cc289] active:bg-[#159969]/28"
                         aria-label={`Share ${item.filename}`}
                       >
-                        <Share2 className="h-3.5 w-3.5" />
+                        <Share2 className="h-4 w-4" />
                       </button>
                     )}
                     <button
                       type="button"
                       onClick={() => downloadBlob(item.blob, item.filename)}
-                      className="rounded-xl bg-white/[0.07] px-2.5 py-2 text-xs font-medium text-zinc-200"
+                      className="flex h-9 w-9 items-center justify-center rounded-lg bg-[#1b1e22] text-[#d1d5db] border border-white/[0.08]"
                       aria-label={`Download ${item.filename}`}
                     >
-                      <Download className="h-3.5 w-3.5" />
+                      <Download className="h-4 w-4" />
                     </button>
                   </div>
                 )}
               </div>
 
               {item.notes && (
-                <p className="rounded-xl bg-white/[0.03] px-2.5 py-2 text-[11px] text-zinc-300 leading-relaxed">
-                  {item.notes}
-                </p>
+                <p className="text-[12px] leading-[1.45] text-[#9ca3af]">{item.notes}</p>
               )}
             </div>
           );
         })}
       </div>
 
-      {/* Primary actions */}
-      <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
-        <button
-          type="button"
-          onClick={handleShareAll}
-          disabled={!shareSupported}
-          className={`flex min-h-[48px] items-center justify-center gap-2 rounded-2xl px-4 py-3 text-sm font-semibold transition-transform active:scale-[0.98] ${
-            shareSupported
-              ? 'bg-emerald-500 text-zinc-950 hover:bg-emerald-400'
-              : 'bg-white/[0.05] text-zinc-500 cursor-not-allowed'
-          }`}
-        >
-          <Share2 className="h-4 w-4" />
-          {outputs.length > 1 ? `Share All (${outputs.length})` : 'Share via iOS Sheet'}
-        </button>
+      {/* Primary export actions */}
+      <div className="border-t border-white/[0.07] p-4 space-y-3">
+        <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
+          <button
+            type="button"
+            onClick={handleShareAll}
+            disabled={!shareSupported}
+            className={`flex min-h-[48px] items-center justify-center gap-2 rounded-xl px-4 text-[15px] font-medium transition-colors ${
+              shareSupported
+                ? 'bg-[#159969] text-white hover:bg-[#18ad77] active:bg-[#12855b]'
+                : 'bg-[#1b1e22] text-[#737b86] cursor-not-allowed'
+            }`}
+          >
+            <Share2 className="h-4 w-4" />
+            {outputs.length > 1 ? `Share All (${outputs.length})` : 'Share to WhatsApp'}
+          </button>
 
-        <button
-          type="button"
-          onClick={handleDownloadAll}
-          className="flex min-h-[48px] items-center justify-center gap-2 rounded-2xl border border-white/[0.12] bg-white/[0.04] px-4 py-3 text-sm font-semibold text-white hover:bg-white/[0.08] active:scale-[0.98]"
-        >
-          <Download className="h-4 w-4" />
-          {outputs.length > 1 ? `Save All (${outputs.length})` : 'Save File'}
-        </button>
-      </div>
-
-      {!shareSupported && (
-        <p className="flex items-start gap-2 rounded-xl bg-white/[0.03] px-3 py-2 text-[11px] text-zinc-400">
-          <Info className="mt-0.5 h-3.5 w-3.5 shrink-0 text-zinc-400" />
-          <span>
-            This browser does not support native multi-file Web Share for this payload. Use{' '}
-            <strong>Save File</strong> and attach the saved output inside WhatsApp.
-          </span>
-        </p>
-      )}
-
-      {shareStatus && (
-        <div
-          className={`flex items-start gap-2 rounded-xl px-3 py-2.5 text-xs ${
-            shareStatus.tone === 'success'
-              ? 'bg-emerald-500/12 text-emerald-200 ring-1 ring-emerald-500/25'
-              : shareStatus.tone === 'warning'
-                ? 'bg-amber-500/12 text-amber-200 ring-1 ring-amber-500/25'
-                : 'bg-white/[0.04] text-zinc-300'
-          }`}
-        >
-          <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
-          <span>{shareStatus.text}</span>
+          <button
+            type="button"
+            onClick={handleDownloadAll}
+            className="flex min-h-[48px] items-center justify-center gap-2 rounded-xl border border-white/[0.11] bg-[#1b1e22] px-4 text-[15px] font-medium text-[#f3f4f6] transition-colors hover:bg-[#23272c] active:bg-[#2a2f35]"
+          >
+            <Download className="h-4 w-4" />
+            {outputs.length > 1 ? `Save All (${outputs.length})` : 'Save File'}
+          </button>
         </div>
-      )}
 
-      {/* WhatsApp posting instructions */}
-      <div className="rounded-2xl border border-white/[0.06] bg-white/[0.02]">
-        <button
-          type="button"
-          onClick={() => setShowInstructions((v) => !v)}
-          className="flex w-full items-center justify-between px-3.5 py-2.5 text-xs font-medium text-zinc-300"
-        >
-          <span>How to post to WhatsApp Status</span>
-          {showInstructions ? (
-            <ChevronUp className="h-4 w-4 text-zinc-400" />
-          ) : (
-            <ChevronDown className="h-4 w-4 text-zinc-400" />
-          )}
-        </button>
-        {showInstructions && (
-          <ol className="space-y-2 border-t border-white/[0.06] px-3.5 py-3 text-[11px] text-zinc-400">
-            {WHATSAPP_SHARING_STEPS.map((step, i) => (
-              <li key={step} className="flex gap-2">
-                <span className="font-semibold text-emerald-400">{i + 1}.</span>
-                <span>{step}</span>
-              </li>
-            ))}
-          </ol>
+        {!shareSupported && (
+          <p className="text-[12px] leading-[1.45] text-[#737b86]">
+            Direct OS file sharing is unavailable in this browser. Save the file and attach it
+            inside WhatsApp Status.
+          </p>
         )}
+
+        {shareStatus && (
+          <div
+            className={`rounded-xl border px-3 py-2.5 text-[12px] leading-[1.45] ${
+              shareStatus.tone === 'success'
+                ? 'border-[#159969]/30 bg-[#159969]/10 text-[#9ae6c5]'
+                : shareStatus.tone === 'warning'
+                  ? 'border-[#d99b26]/30 bg-[#d99b26]/10 text-[#e8be66]'
+                  : 'border-white/[0.08] bg-[#101214] text-[#d1d5db]'
+            }`}
+          >
+            {shareStatus.text}
+          </div>
+        )}
+
+        {/* Collapsible WhatsApp instructions */}
+        <div className="border-t border-white/[0.07] pt-2.5">
+          <button
+            type="button"
+            onClick={() => setShowInstructions((v) => !v)}
+            className="flex w-full items-center justify-between py-1 text-[13px] font-medium text-[#9ca3af] hover:text-[#f3f4f6]"
+          >
+            <span>How to post to WhatsApp Status</span>
+            {showInstructions ? (
+              <ChevronUp className="h-4 w-4 text-[#737b86]" />
+            ) : (
+              <ChevronDown className="h-4 w-4 text-[#737b86]" />
+            )}
+          </button>
+          {showInstructions && (
+            <ol className="mt-2 space-y-2 text-[12px] leading-[1.45] text-[#9ca3af]">
+              {WHATSAPP_SHARING_STEPS.map((step, i) => (
+                <li key={step} className="flex gap-2">
+                  <span className="font-medium text-[#737b86] tabular-nums">{i + 1}.</span>
+                  <span>{step}</span>
+                </li>
+              ))}
+            </ol>
+          )}
+        </div>
       </div>
     </section>
   );

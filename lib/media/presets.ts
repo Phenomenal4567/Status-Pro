@@ -1,3 +1,9 @@
+import {
+  isAudioCodecContainerCompatible,
+  isVideoCodecContainerCompatible,
+  normalizeCodecFamily,
+} from '@/lib/media/capabilities/detect';
+
 export type VideoPresetId =
   | 'maximum-quality'
   | 'whatsapp-optimized'
@@ -133,6 +139,8 @@ export function calculateRecommendedBitrateBps(params: {
   fps: number;
   preset: VideoPresetId;
   customBitrateMbps?: number | null;
+  sourceBitrateBps?: number | null;
+  sourceVideoCodec?: string | null;
 }): number {
   if (params.customBitrateMbps && params.customBitrateMbps > 0) {
     return Math.round(params.customBitrateMbps * 1_000_000);
@@ -146,7 +154,170 @@ export function calculateRecommendedBitrateBps(params: {
 
   const rawMbps = def.defaultBitrateMbps * pixelFactor * fpsFactor;
   const clampedMbps = Math.max(1.0, Math.min(35, rawMbps));
-  return Math.round(clampedMbps * 1_000_000);
+  let targetBps = Math.round(clampedMbps * 1_000_000);
+
+  // Prevent bloating an already-lower-bitrate H.264 stream when transcoding to H.264
+  if (params.sourceBitrateBps && params.sourceBitrateBps > 500_000) {
+    const srcFamily = normalizeCodecFamily(params.sourceVideoCodec);
+    if (srcFamily === 'avc') {
+      const capBps = Math.round(params.sourceBitrateBps * 1.05);
+      targetBps = Math.min(targetBps, Math.max(1_000_000, capBps));
+    }
+  }
+
+  return targetBps;
+}
+
+export interface VideoOptimizationPlanInput {
+  width: number;
+  height: number;
+  fps: number;
+  durationSec: number;
+  fileSizeBytes: number;
+  bitrateBps: number | null;
+  videoCodec: string | null;
+  audioCodec: string | null;
+  hasAudio: boolean;
+  isHdr: boolean;
+  preset: VideoPresetId;
+  maxLongEdge?: number | null;
+  customBitrateMbps?: number | null;
+  targetFps?: number | null;
+  preserveAudio: boolean;
+  outputFormat: VideoOutputFormat;
+}
+
+export interface VideoOptimizationPlan {
+  targetWidth: number;
+  targetHeight: number;
+  targetBitrateBps: number;
+  needsResize: boolean;
+  needsFpsChange: boolean;
+  preferStreamCopy: boolean;
+  smartPassThrough: boolean;
+  audioCanStreamCopy: boolean;
+  estimatedOutputBytes: number | null;
+  routeSummary: string;
+}
+
+/**
+ * Inspects source media properties + chosen preset to determine the fastest
+ * quality-preserving processing route (direct remux / smart pass-through vs transcode).
+ */
+export function planVideoOptimization(
+  input: VideoOptimizationPlanInput,
+): VideoOptimizationPlan {
+  const presetDef = VIDEO_PRESETS[input.preset];
+  const effectiveMaxLongEdge =
+    input.maxLongEdge !== undefined ? input.maxLongEdge : presetDef.maxLongEdge;
+  const targetDims = calculateTargetDimensions(input.width, input.height, effectiveMaxLongEdge);
+
+  const needsResize =
+    targetDims.width !== ensureEvenDimension(input.width) ||
+    targetDims.height !== ensureEvenDimension(input.height);
+  const needsFpsChange = Boolean(
+    input.targetFps &&
+      input.targetFps > 0 &&
+      Math.abs(input.targetFps - input.fps) > 1.5,
+  );
+  const hasCustomBitrate = Boolean(input.customBitrateMbps && input.customBitrateMbps > 0);
+
+  const targetBitrateBps = calculateRecommendedBitrateBps({
+    width: targetDims.width,
+    height: targetDims.height,
+    fps: input.targetFps ?? input.fps,
+    preset: input.preset,
+    customBitrateMbps: input.customBitrateMbps,
+    sourceBitrateBps: input.bitrateBps,
+    sourceVideoCodec: input.videoCodec,
+  });
+
+  const audioCanStreamCopy =
+    !input.hasAudio ||
+    !input.preserveAudio ||
+    isAudioCodecContainerCompatible(input.audioCodec, input.outputFormat);
+
+  const srcVideoFamily = normalizeCodecFamily(input.videoCodec);
+  const videoContainerCompatible = isVideoCodecContainerCompatible(
+    input.videoCodec,
+    input.outputFormat,
+  );
+
+  // Explicit Original Quality preset always prefers direct remuxing
+  const explicitOriginalCopy = presetDef.preferStreamCopy && !needsResize && !needsFpsChange;
+
+  // Smart Pass-Through: avoid wasteful, quality-degrading re-encoding when the source
+  // is ALREADY in the target WhatsApp-compatible codec (H.264 for MP4/MOV; VP9/AV1 for WebM),
+  // already within resolution & bitrate bounds, and has no custom bitrate/FPS overrides.
+  const codecMatchesTargetGoal =
+    input.outputFormat === 'webm'
+      ? srcVideoFamily === 'vp9' || srcVideoFamily === 'av1'
+      : srcVideoFamily === 'avc';
+
+  const bitrateHeadroomMultiplier =
+    input.preset === 'maximum-quality'
+      ? 1.25
+      : input.preset === 'whatsapp-optimized'
+        ? 1.15
+        : 1.08;
+
+  const bitrateAlreadyCompliant =
+    input.bitrateBps !== null &&
+    input.bitrateBps > 0 &&
+    input.bitrateBps <= targetBitrateBps * bitrateHeadroomMultiplier;
+
+  const smartPassThrough = Boolean(
+    !explicitOriginalCopy &&
+      !needsResize &&
+      !needsFpsChange &&
+      !hasCustomBitrate &&
+      codecMatchesTargetGoal &&
+      videoContainerCompatible &&
+      audioCanStreamCopy &&
+      bitrateAlreadyCompliant,
+  );
+
+  const preferStreamCopy = explicitOriginalCopy || smartPassThrough;
+
+  let estimatedOutputBytes: number | null = null;
+  if (preferStreamCopy) {
+    estimatedOutputBytes = input.preserveAudio
+      ? input.fileSizeBytes
+      : Math.round(input.fileSizeBytes * 0.94);
+  } else if (input.durationSec > 0) {
+    const audioBps = input.hasAudio && input.preserveAudio ? presetDef.audioBitrateKbps * 1000 : 0;
+    // Account for ~2% container overhead
+    estimatedOutputBytes = Math.round(((targetBitrateBps + audioBps) * input.durationSec * 1.02) / 8);
+  }
+
+  let routeSummary: string;
+  if (explicitOriginalCopy) {
+    routeSummary = 'Direct stream remux — preserves original streams with zero re-encoding';
+  } else if (smartPassThrough) {
+    routeSummary =
+      'Smart remux pass-through — video is already compatible and within target bitrate (zero quality loss)';
+  } else if (needsResize) {
+    routeSummary = `Re-encode ${input.width}×${input.height} → ${targetDims.width}×${targetDims.height}${
+      audioCanStreamCopy && input.hasAudio && input.preserveAudio ? ' (audio stream-copied)' : ''
+    }`;
+  } else {
+    routeSummary = `Re-encode to ${input.outputFormat.toUpperCase()} (${(targetBitrateBps / 1_000_000).toFixed(1)} Mbps target)${
+      audioCanStreamCopy && input.hasAudio && input.preserveAudio ? ' • audio stream-copied' : ''
+    }`;
+  }
+
+  return {
+    targetWidth: targetDims.width,
+    targetHeight: targetDims.height,
+    targetBitrateBps,
+    needsResize,
+    needsFpsChange,
+    preferStreamCopy,
+    smartPassThrough,
+    audioCanStreamCopy,
+    estimatedOutputBytes,
+    routeSummary,
+  };
 }
 
 /**
@@ -183,10 +354,8 @@ export function calculateAspectCropRect(
   let cropH = sourceHeight;
 
   if (sourceRatio > targetRatio) {
-    // Source is wider than target — crop horizontally
     cropW = sourceHeight * targetRatio;
   } else {
-    // Source is taller than target — crop vertically
     cropH = sourceWidth / targetRatio;
   }
 
@@ -233,7 +402,6 @@ export function calculateSplitSegments(params: {
     const nextEnd = Math.min(end, cursor + segLen);
     const remaining = end - nextEnd;
 
-    // Avoid creating a tiny unusable tail clip (< minTail) by merging it only if explicitly shorter than tolerance
     if (remaining > 0 && remaining < minTail && segments.length >= 0) {
       segments.push({
         index,

@@ -1,20 +1,24 @@
 @import "tailwindcss";
 
 :root {
-  --bg-base: #090b0b;
-  --bg-elevated: #111514;
-  --bg-card: #151a19;
-  --bg-card-hover: #1a211f;
-  --border-subtle: rgba(255, 255, 255, 0.08);
-  --border-strong: rgba(255, 255, 255, 0.14);
-  --text-primary: #f4f7f6;
-  --text-secondary: #9aa7a3;
-  --text-muted: #6c7975;
-  --accent: #10b981;
-  --accent-bright: #34d399;
-  --accent-soft: rgba(16, 185, 129, 0.14);
-  --danger: #f87171;
-  --warning: #fbbf24;
+  --bg-base: #0b0c0e;
+  --bg-surface: #141619;
+  --bg-surface-elevated: #1b1e22;
+  --bg-recessed: #101214;
+  --border-hairline: rgba(255, 255, 255, 0.07);
+  --border-subtle: rgba(255, 255, 255, 0.11);
+  --border-strong: rgba(255, 255, 255, 0.18);
+  --text-primary: #f3f4f6;
+  --text-secondary: #9ca3af;
+  --text-tertiary: #737b86;
+  --accent: #159969;
+  --accent-hover: #18ad77;
+  --accent-text: #2cc289;
+  --accent-tint: rgba(21, 153, 105, 0.13);
+  --danger: #e05252;
+  --danger-tint: rgba(224, 82, 82, 0.12);
+  --warning: #d99b26;
+  --warning-tint: rgba(217, 155, 38, 0.12);
   --safe-top: env(safe-area-inset-top, 0px);
   --safe-bottom: env(safe-area-inset-bottom, 0px);
   --safe-left: env(safe-area-inset-left, 0px);
@@ -32,24 +36,29 @@ body {
   padding: 0;
   background-color: var(--bg-base);
   color: var(--text-primary);
-  font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "SF Pro Display", "Inter", system-ui, sans-serif;
+  font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "SF Pro Display", "Segoe UI", system-ui, sans-serif;
   -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
   text-rendering: optimizeLegibility;
   overscroll-behavior-y: none;
   min-height: 100dvh;
 }
 
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
 /* Safe-area utilities for iPhone notch, Dynamic Island, and home indicator */
 .pt-safe {
-  padding-top: max(12px, var(--safe-top));
+  padding-top: var(--safe-top);
 }
 
 .pb-safe {
-  padding-bottom: max(12px, var(--safe-bottom));
+  padding-bottom: max(8px, var(--safe-bottom));
 }
 
 .pb-nav-safe {
-  padding-bottom: calc(84px + var(--safe-bottom));
+  padding-bottom: calc(80px + var(--safe-bottom));
 }
 
 .px-safe {
@@ -57,44 +66,50 @@ body {
   padding-right: max(16px, var(--safe-right));
 }
 
-/* Custom subtle range input for touch */
+/* Native iOS-style slider */
 input[type="range"] {
   -webkit-appearance: none;
   appearance: none;
   background: transparent;
   cursor: pointer;
+  height: 28px;
 }
 
 input[type="range"]::-webkit-slider-runnable-track {
-  height: 6px;
+  height: 4px;
   border-radius: 9999px;
-  background: rgba(255, 255, 255, 0.12);
+  background: rgba(255, 255, 255, 0.14);
 }
 
 input[type="range"]::-webkit-slider-thumb {
   -webkit-appearance: none;
   appearance: none;
-  width: 22px;
-  height: 22px;
+  width: 20px;
+  height: 20px;
   border-radius: 9999px;
-  background: #34d399;
-  border: 2px solid #090b0b;
+  background: #f3f4f6;
+  border: 1px solid rgba(0, 0, 0, 0.25);
   margin-top: -8px;
-  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.45);
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.5);
 }
 
 input[type="range"]::-moz-range-track {
-  height: 6px;
+  height: 4px;
   border-radius: 9999px;
-  background: rgba(255, 255, 255, 0.12);
+  background: rgba(255, 255, 255, 0.14);
 }
 
 input[type="range"]::-moz-range-thumb {
-  width: 22px;
-  height: 22px;
+  width: 20px;
+  height: 20px;
   border-radius: 9999px;
-  background: #34d399;
-  border: 2px solid #090b0b;
+  background: #f3f4f6;
+  border: 1px solid rgba(0, 0, 0, 0.25);
+}
+
+/* Clean custom select appearance */
+select {
+  color-scheme: dark;
 }
 
 @media (prefers-reduced-motion: reduce) {

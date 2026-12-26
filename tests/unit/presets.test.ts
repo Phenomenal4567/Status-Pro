@@ -6,6 +6,7 @@ import {
   calculateTargetDimensions,
   ensureEvenDimension,
   getRotatedDimensions,
+  planVideoOptimization,
   VIDEO_PRESETS,
 } from '@/lib/media/presets';
 import {
@@ -147,5 +148,73 @@ describe('Split Segment Calculations & Export Naming', () => {
     );
     expect(formatBytes(1024 * 1024 * 2.5)).toBe('2.50 MB');
     expect(formatDuration(95)).toBe('1:35');
+  });
+});
+
+describe('Intelligent Video Optimization Planner', () => {
+  it('chooses smart pass-through remux when 1080p H.264/AAC is already within WhatsApp Optimized bounds', () => {
+    const plan = planVideoOptimization({
+      width: 1920,
+      height: 1080,
+      fps: 30,
+      durationSec: 30,
+      fileSizeBytes: 17_000_000,
+      bitrateBps: 4_500_000,
+      videoCodec: 'avc',
+      audioCodec: 'aac',
+      hasAudio: true,
+      isHdr: false,
+      preset: 'whatsapp-optimized',
+      preserveAudio: true,
+      outputFormat: 'mp4',
+    });
+    expect(plan.smartPassThrough).toBe(true);
+    expect(plan.preferStreamCopy).toBe(true);
+    expect(plan.audioCanStreamCopy).toBe(true);
+  });
+
+  it('transcodes 4K input down to 1080p while stream-copying compatible AAC audio', () => {
+    const plan = planVideoOptimization({
+      width: 3840,
+      height: 2160,
+      fps: 30,
+      durationSec: 30,
+      fileSizeBytes: 68_000_000,
+      bitrateBps: 18_000_000,
+      videoCodec: 'avc',
+      audioCodec: 'aac',
+      hasAudio: true,
+      isHdr: false,
+      preset: 'whatsapp-optimized',
+      preserveAudio: true,
+      outputFormat: 'mp4',
+    });
+    expect(plan.smartPassThrough).toBe(false);
+    expect(plan.preferStreamCopy).toBe(false);
+    expect(plan.needsResize).toBe(true);
+    expect(plan.targetWidth).toBe(1920);
+    expect(plan.targetHeight).toBe(1080);
+    expect(plan.audioCanStreamCopy).toBe(true);
+  });
+
+  it('transcodes HEVC iPhone video to H.264 for WhatsApp Optimized rather than pass-through', () => {
+    const plan = planVideoOptimization({
+      width: 1080,
+      height: 1920,
+      fps: 30,
+      durationSec: 20,
+      fileSizeBytes: 25_000_000,
+      bitrateBps: 6_000_000,
+      videoCodec: 'hevc',
+      audioCodec: 'aac',
+      hasAudio: true,
+      isHdr: false,
+      preset: 'whatsapp-optimized',
+      preserveAudio: true,
+      outputFormat: 'mp4',
+    });
+    expect(plan.smartPassThrough).toBe(false);
+    expect(plan.preferStreamCopy).toBe(false);
+    expect(plan.audioCanStreamCopy).toBe(true);
   });
 });

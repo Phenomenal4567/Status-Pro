@@ -128,4 +128,29 @@ describe('Hybrid Engine Selection & Codec Capability Routing', () => {
 
     expect(decision.warnings.some((w) => /HDR/i.test(w))).toBe(true);
   });
+
+  it('prefers hardware acceleration when confirmed for target resolution and enables audio stream-copy', () => {
+    const decision = selectVideoProcessingEngine({
+      capabilities: makeCaps({
+        codecs: {
+          ...makeCaps().codecs,
+          hardwareAvcEncode: true,
+          hardwareAvc1080pEncode: true,
+          hardwareAvc4kEncode: false,
+        },
+      }),
+      sourceVideoCodec: 'hevc',
+      sourceAudioCodec: 'aac',
+      targetOutputFormat: 'mp4',
+      preferStreamCopy: false,
+      requiresVideoTranscode: true,
+      hasAudio: true,
+      targetWidth: 1920,
+      targetHeight: 1080,
+    });
+
+    expect(decision.engine).toBe('mediabunny-webcodecs');
+    expect(decision.hardwareAcceleration).toBe('prefer-hardware');
+    expect(decision.audioCanStreamCopy).toBe(true);
+  });
 });

@@ -14,6 +14,7 @@ import {
   calculateSplitSegments,
   calculateTargetDimensions,
   getRotatedDimensions,
+  planVideoOptimization,
   VIDEO_PRESETS,
   type AspectRatioPreset,
   type CropRect,
@@ -70,6 +71,8 @@ export interface ProcessedVideoOutput {
   engineUsed: string;
   streamCopied: boolean;
   audioPreserved: boolean;
+  audioStreamCopied?: boolean;
+  hardwareAccelerated?: boolean;
   notes: string[];
 }
 
@@ -88,6 +91,8 @@ async function executeRoutedVideoTask(params: {
   engineUsed: string;
   streamCopied: boolean;
   audioPreserved: boolean;
+  audioStreamCopied?: boolean;
+  hardwareAccelerated?: boolean;
   notes: string[];
 }> {
   if (params.signal?.aborted) {
@@ -112,6 +117,12 @@ async function executeRoutedVideoTask(params: {
     requiresVideoTranscode: params.requiresVideoTranscode,
     hasAudio: params.metadata.hasAudio && params.task.preserveAudio,
     isHdr: params.metadata.isHdr,
+    trackCanDecodeVideo:
+      params.metadata.probedBy === 'mediabunny' ? params.metadata.canDecodeVideo : undefined,
+    trackCanDecodeAudio:
+      params.metadata.probedBy === 'mediabunny' ? params.metadata.canDecodeAudio : undefined,
+    targetWidth: params.task.targetWidth ?? params.metadata.width,
+    targetHeight: params.task.targetHeight ?? params.metadata.height,
   });
 
   if (decision.engine === 'unsupported') {
@@ -126,14 +137,28 @@ async function executeRoutedVideoTask(params: {
     fileName: params.fileName,
   }).catch(() => {});
 
+  // Enrich task with inspected source stream metadata for accurate encoder & audio-copy decisions
+  const enrichedTask: Omit<VideoEngineTaskRequest, 'onProgress' | 'signal'> = {
+    ...params.task,
+    sourceAudioCodec: params.metadata.audioCodec,
+    sourceFps: params.metadata.fps,
+    sourceFpsIsConstant: params.metadata.fpsIsConstant,
+    sourceWidth: params.metadata.width,
+    sourceHeight: params.metadata.height,
+    sourceRotation: params.metadata.rotation,
+    hardwareAcceleration: decision.hardwareAcceleration,
+  };
+
   try {
     if (decision.engine === 'mediabunny-webcodecs') {
       const label = decision.canStreamCopy
-        ? 'Mediabunny (Stream Remux)'
-        : 'Mediabunny + WebCodecs';
+        ? 'Direct Stream Remux'
+        : decision.hardwareAcceleration === 'prefer-hardware'
+          ? 'Hardware WebCodecs'
+          : 'Mediabunny + WebCodecs';
       try {
         const res = await runMediabunnyInWorker({
-          ...params.task,
+          ...enrichedTask,
           signal: params.signal,
           onProgress: (p, stage) => params.onProgress?.(p, stage, label),
         });
@@ -164,7 +189,7 @@ async function executeRoutedVideoTask(params: {
           'FFmpeg.wasm Fallback',
         );
         const fallbackRes = await runFfmpegTask({
-          ...params.task,
+          ...enrichedTask,
           signal: params.signal,
           onProgress: (p, stage) => params.onProgress?.(p, stage, 'FFmpeg.wasm Fallback'),
         });
@@ -182,7 +207,7 @@ async function executeRoutedVideoTask(params: {
 
     // Direct FFmpeg.wasm fallback path
     const ffRes = await runFfmpegTask({
-      ...params.task,
+      ...enrichedTask,
       signal: params.signal,
       onProgress: (p, stage) => params.onProgress?.(p, stage, 'FFmpeg.wasm Fallback'),
     });
@@ -208,44 +233,45 @@ export async function processVideoOptimize(
     const metadata = params.metadata ?? (await inspectVideoMetadata(params.file));
     const presetDef = VIDEO_PRESETS[params.preset];
 
-    const effectiveMaxLongEdge =
-      params.maxLongEdge !== undefined ? params.maxLongEdge : presetDef.maxLongEdge;
-    const targetDims = calculateTargetDimensions(
-      metadata.width,
-      metadata.height,
-      effectiveMaxLongEdge,
-    );
-
-    const needsResize =
-      targetDims.width !== metadata.width || targetDims.height !== metadata.height;
-    const needsFpsChange = Boolean(params.targetFps && params.targetFps > 0);
-    const preferStreamCopy = presetDef.preferStreamCopy && !needsResize && !needsFpsChange;
-
-    const targetBitrateBps = calculateRecommendedBitrateBps({
-      width: targetDims.width,
-      height: targetDims.height,
-      fps: params.targetFps ?? metadata.fps,
+    const plan = planVideoOptimization({
+      width: metadata.width,
+      height: metadata.height,
+      fps: metadata.fps,
+      durationSec: metadata.durationSec,
+      fileSizeBytes: metadata.size,
+      bitrateBps: metadata.bitrateBps,
+      videoCodec: metadata.videoCodec,
+      audioCodec: metadata.audioCodec,
+      hasAudio: metadata.hasAudio,
+      isHdr: metadata.isHdr,
       preset: params.preset,
+      maxLongEdge: params.maxLongEdge,
       customBitrateMbps: params.customBitrateMbps,
+      targetFps: params.targetFps,
+      preserveAudio: params.preserveAudio,
+      outputFormat: params.outputFormat,
     });
+
+    const explicitOriginal = presetDef.preferStreamCopy && !plan.needsResize && !plan.needsFpsChange;
 
     const result = await executeRoutedVideoTask({
       tool: 'video',
       fileName: params.file.name,
       metadata,
-      requiresVideoTranscode: !preferStreamCopy,
+      requiresVideoTranscode: !plan.preferStreamCopy,
       allowHdrToSdrFallback: params.allowHdrToSdrFallback,
       onProgress: params.onProgress,
       signal: params.signal,
       task: {
         file: params.file,
         outputFormat: params.outputFormat,
-        preferStreamCopy,
-        forceStreamCopyOnly: preferStreamCopy && !params.allowFallbackFromOriginal,
-        targetWidth: needsResize ? targetDims.width : undefined,
-        targetHeight: needsResize ? targetDims.height : undefined,
-        targetBitrateBps: preferStreamCopy ? undefined : targetBitrateBps,
-        targetFps: params.targetFps ?? undefined,
+        preferStreamCopy: plan.preferStreamCopy,
+        forceStreamCopyOnly: explicitOriginal && !params.allowFallbackFromOriginal,
+        smartPassThrough: plan.smartPassThrough,
+        targetWidth: plan.needsResize ? plan.targetWidth : undefined,
+        targetHeight: plan.needsResize ? plan.targetHeight : undefined,
+        targetBitrateBps: plan.preferStreamCopy ? undefined : plan.targetBitrateBps,
+        targetFps: plan.needsFpsChange ? (params.targetFps ?? undefined) : undefined,
         encodingQuality: params.encodingQuality ?? presetDef.encodingQuality,
         preserveAudio: params.preserveAudio,
         audioBitrateKbps: presetDef.audioBitrateKbps,
@@ -265,12 +291,14 @@ export async function processVideoOptimize(
       mimeType: result.mimeType,
       originalSize: params.file.size,
       outputSize: blob.size,
-      width: targetDims.width,
-      height: targetDims.height,
+      width: plan.targetWidth,
+      height: plan.targetHeight,
       durationSec: metadata.durationSec,
       engineUsed: result.engineUsed,
       streamCopied: result.streamCopied,
       audioPreserved: result.audioPreserved,
+      audioStreamCopied: result.audioStreamCopied,
+      hardwareAccelerated: result.hardwareAccelerated,
       notes: result.notes,
     };
   });
@@ -356,6 +384,8 @@ export async function processVideoSplit(
                 height: metadata.height,
                 fps: metadata.fps,
                 preset: 'maximum-quality',
+                sourceBitrateBps: metadata.bitrateBps,
+                sourceVideoCodec: metadata.videoCodec,
               }),
           audioBitrateKbps: 192,
         },
@@ -388,6 +418,8 @@ export async function processVideoSplit(
         engineUsed: segResult.engineUsed,
         streamCopied: segResult.streamCopied,
         audioPreserved: segResult.audioPreserved,
+        audioStreamCopied: segResult.audioStreamCopied,
+        hardwareAccelerated: segResult.hardwareAccelerated,
         notes,
       });
     }
@@ -422,11 +454,20 @@ export async function processVideoEdit(
       params.customCrop ??
       calculateAspectCropRect(rotatedDims.width, rotatedDims.height, params.aspectRatio);
 
+    const isFullFrameCrop =
+      cropRect.x === 0 &&
+      cropRect.y === 0 &&
+      cropRect.width >= rotatedDims.width &&
+      cropRect.height >= rotatedDims.height;
+
     const targetDims = calculateTargetDimensions(
       cropRect.width,
       cropRect.height,
       params.maxLongEdge ?? 1920,
     );
+
+    const needsResize =
+      targetDims.width !== cropRect.width || targetDims.height !== cropRect.height;
 
     const trimmedDuration = Math.max(0.1, params.trimEndSec - params.trimStartSec);
     const targetBitrateBps = calculateRecommendedBitrateBps({
@@ -434,6 +475,8 @@ export async function processVideoEdit(
       height: targetDims.height,
       fps: metadata.fps,
       preset: 'maximum-quality',
+      sourceBitrateBps: metadata.bitrateBps,
+      sourceVideoCodec: metadata.videoCodec,
     });
 
     const result = await executeRoutedVideoTask({
@@ -451,14 +494,14 @@ export async function processVideoEdit(
         trimStartSec: params.trimStartSec,
         trimEndSec: params.trimEndSec,
         rotate: params.rotate,
-        crop: cropRect,
-        targetWidth: targetDims.width,
-        targetHeight: targetDims.height,
+        crop: isFullFrameCrop ? undefined : cropRect,
+        targetWidth: needsResize ? targetDims.width : undefined,
+        targetHeight: needsResize ? targetDims.height : undefined,
         targetBitrateBps,
         encodingQuality: 'high',
         preserveAudio: params.preserveAudio,
         audioBitrateKbps: 192,
-        bakeTransformations: true,
+        bakeTransformations: params.rotate !== 0 || metadata.rotation !== 0 || metadata.flipped,
       },
     });
 
@@ -478,8 +521,10 @@ export async function processVideoEdit(
       engineUsed: result.engineUsed,
       streamCopied: false,
       audioPreserved: result.audioPreserved,
+      audioStreamCopied: result.audioStreamCopied,
+      hardwareAccelerated: result.hardwareAccelerated,
       notes: [
-        `Exported ${targetDims.width}×${targetDims.height} (${params.aspectRatio}) with orientation baked cleanly and no unintended black bars.`,
+        `Exported ${targetDims.width}×${targetDims.height} (${params.aspectRatio}) cleanly with no unintended black bars.`,
         ...result.notes,
       ],
     };

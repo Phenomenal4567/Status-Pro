@@ -1,4 +1,5 @@
 import type { FFmpeg } from '@ffmpeg/ffmpeg';
+import { isAudioCodecContainerCompatible } from '@/lib/media/capabilities/detect';
 import { MediaProcessingError, normalizeMediaError } from '@/lib/media/errors';
 import type { CropRect, EncodingQualityLevel, RotationDegrees, VideoOutputFormat } from '@/lib/media/presets';
 import type { VideoEngineTaskRequest } from './mediabunnyEngine';
@@ -9,6 +10,7 @@ export interface FfmpegTaskResult {
   engineUsed: 'ffmpeg-wasm';
   streamCopied: boolean;
   audioPreserved: boolean;
+  audioStreamCopied?: boolean;
   notes: string[];
 }
 
@@ -115,7 +117,7 @@ export function buildFfmpegArgs(
   inputFile: string,
   outputFile: string,
   request: VideoEngineTaskRequest,
-): { args: string[]; streamCopied: boolean } {
+): { args: string[]; streamCopied: boolean; audioStreamCopied: boolean } {
   const hasGeometricEdit = Boolean(
     request.crop ||
       (request.rotate !== undefined && request.rotate !== 0) ||
@@ -149,14 +151,15 @@ export function buildFfmpegArgs(
       args.push('-movflags', '+faststart');
     }
     args.push(outputFile);
-    return { args, streamCopied: true };
+    return { args, streamCopied: true, audioStreamCopied: request.preserveAudio };
   }
 
-  // Re-encoding path: place -ss/-t after -i for frame-accurate seeking & A/V sync
-  args.push('-i', inputFile);
+  // Fast, frame-accurate input seeking (-ss before -i uses container index in O(1)
+  // and remains frame-accurate during transcoding in modern FFmpeg, avoiding O(N²) full decode on splits).
   if (request.trimStartSec !== undefined && request.trimStartSec > 0) {
     args.push('-ss', String(request.trimStartSec));
   }
+  args.push('-i', inputFile);
   if (request.trimEndSec !== undefined) {
     const dur = Math.max(0.1, request.trimEndSec - (request.trimStartSec ?? 0));
     args.push('-t', String(dur));
@@ -168,7 +171,16 @@ export function buildFfmpegArgs(
   const crop = buildCropFilter(request.crop);
   if (crop) filters.push(crop);
   if (request.targetWidth && request.targetHeight) {
-    filters.push(`scale=${request.targetWidth}:${request.targetHeight}:flags=lanczos`);
+    const needsScale =
+      !request.sourceWidth ||
+      !request.sourceHeight ||
+      Boolean(request.crop) ||
+      Boolean(rot) ||
+      request.targetWidth !== request.sourceWidth ||
+      request.targetHeight !== request.sourceHeight;
+    if (needsScale) {
+      filters.push(`scale=${request.targetWidth}:${request.targetHeight}:flags=lanczos`);
+    }
   }
   if (filters.length > 0) {
     args.push('-vf', filters.join(','));
@@ -190,8 +202,16 @@ export function buildFfmpegArgs(
     }
   }
 
+  // Stream-copy compatible audio without re-encoding when not trimming
+  const canCopyAudio =
+    request.preserveAudio &&
+    !hasTrim &&
+    isAudioCodecContainerCompatible(request.sourceAudioCodec, request.outputFormat);
+
   if (request.preserveAudio) {
-    if (request.outputFormat === 'webm') {
+    if (canCopyAudio) {
+      args.push('-c:a', 'copy');
+    } else if (request.outputFormat === 'webm') {
       args.push('-c:a', 'libopus', '-b:a', `${request.audioBitrateKbps ?? 128}k`);
     } else {
       args.push('-c:a', 'aac', '-b:a', `${request.audioBitrateKbps ?? 160}k`);
@@ -205,7 +225,7 @@ export function buildFfmpegArgs(
   }
 
   args.push(outputFile);
-  return { args, streamCopied: false };
+  return { args, streamCopied: false, audioStreamCopied: canCopyAudio };
 }
 
 export async function runFfmpegTask(
@@ -220,13 +240,16 @@ export async function runFfmpegTask(
   const inName = `in_${runId}.${getInputExtension(request.file)}`;
   const outName = `out_${runId}.${request.outputFormat}`;
 
+  let lastProgressAt = 0;
   const onProgressEvent = ({ progress }: { progress: number }) => {
+    const now = performance.now();
+    if (now - lastProgressAt < 100 && progress < 0.99) return;
+    lastProgressAt = now;
     const clamped = Math.max(0, Math.min(1, progress));
     request.onProgress?.(0.1 + clamped * 0.85, 'Processing with FFmpeg.wasm fallback…');
   };
 
   const onAbort = () => {
-    // Terminating the worker stops long WASM transcodes immediately
     terminateFfmpegInstance();
   };
 
@@ -238,7 +261,7 @@ export async function runFfmpegTask(
     const bytes = new Uint8Array(await request.file.arrayBuffer());
     await ffmpeg.writeFile(inName, bytes, { signal: request.signal, transfer: true });
 
-    const { args, streamCopied } = buildFfmpegArgs(inName, outName, request);
+    const { args, streamCopied, audioStreamCopied } = buildFfmpegArgs(inName, outName, request);
     const exitCode = await ffmpeg.exec(args, -1, { signal: request.signal });
 
     if (request.signal?.aborted) {
@@ -258,8 +281,19 @@ export async function runFfmpegTask(
         ? new TextEncoder().encode(outData)
         : new Uint8Array(outData);
 
-    const copy = new Uint8Array(outBytes.byteLength);
-    copy.set(outBytes);
+    // Avoid duplicating the entire output ArrayBuffer when outBytes already owns it exclusively
+    let outBuffer: ArrayBuffer;
+    if (
+      outBytes.buffer instanceof ArrayBuffer &&
+      outBytes.byteOffset === 0 &&
+      outBytes.byteLength === outBytes.buffer.byteLength
+    ) {
+      outBuffer = outBytes.buffer;
+    } else {
+      const copy = new Uint8Array(outBytes.byteLength);
+      copy.set(outBytes);
+      outBuffer = copy.buffer;
+    }
 
     request.onProgress?.(1, 'Finalized output file.');
 
@@ -268,6 +302,9 @@ export async function runFfmpegTask(
         ? 'Processed locally via FFmpeg.wasm stream-copy without re-encoding.'
         : 'Encoded locally via FFmpeg.wasm software fallback.',
     ];
+    if (!streamCopied && audioStreamCopied) {
+      notes.push('Original audio stream was copied without re-encoding.');
+    }
     if (streamCopied && (request.trimStartSec !== undefined || request.trimEndSec !== undefined)) {
       notes.push(
         'Stream-copy cuts align to keyframes rather than exact timestamps. Switch to Exact Cuts for frame-accurate boundaries.',
@@ -275,11 +312,12 @@ export async function runFfmpegTask(
     }
 
     return {
-      buffer: copy.buffer,
+      buffer: outBuffer,
       mimeType: getOutputMime(request.outputFormat),
       engineUsed: 'ffmpeg-wasm',
       streamCopied,
       audioPreserved: request.preserveAudio,
+      audioStreamCopied,
       notes,
     };
   } catch (err) {
@@ -290,7 +328,6 @@ export async function runFfmpegTask(
   } finally {
     ffmpeg.off('progress', onProgressEvent);
     request.signal?.removeEventListener('abort', onAbort);
-    // Clean up virtual filesystem files to avoid RAM growth
     if (ffmpegInstance?.loaded) {
       await Promise.allSettled([
         ffmpegInstance.deleteFile(inName),

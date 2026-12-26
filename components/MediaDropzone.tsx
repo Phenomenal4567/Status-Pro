@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useRef, useState } from 'react';
-import { Upload, ShieldCheck } from 'lucide-react';
+import { Upload } from 'lucide-react';
 
 interface MediaDropzoneProps {
   accept: string;
@@ -46,11 +46,11 @@ export function MediaDropzone({
         setDragging(false);
         if (!disabled) handleFiles(e.dataTransfer.files);
       }}
-      className={`rounded-3xl border border-dashed p-6 text-center transition-colors ${
+      className={`rounded-2xl border p-6 text-center transition-colors ${
         dragging
-          ? 'border-emerald-400 bg-emerald-500/10'
-          : 'border-white/[0.14] bg-[#131817]'
-      } ${disabled ? 'opacity-60 pointer-events-none' : ''}`}
+          ? 'border-[#2cc289] bg-[#159969]/10'
+          : 'border-white/[0.1] bg-[#141619]'
+      } ${disabled ? 'opacity-50 pointer-events-none' : ''}`}
     >
       <input
         ref={inputRef}
@@ -62,25 +62,26 @@ export function MediaDropzone({
         className="hidden"
       />
 
-      <div className="mx-auto mb-3 flex h-12 w-12 items-center justify-center rounded-2xl bg-emerald-500/12 text-emerald-400 ring-1 ring-emerald-400/20">
-        <Upload className="h-5 w-5" />
+      <div className="mx-auto mb-3.5 flex h-11 w-11 items-center justify-center rounded-xl bg-[#1b1e22] text-[#2cc289] border border-white/[0.08]">
+        <Upload className="h-5 w-5 stroke-[1.75]" />
       </div>
 
-      <h2 className="text-base font-semibold text-white">{title}</h2>
-      <p className="mt-1 text-xs text-zinc-400 leading-relaxed">{subtitle}</p>
+      <h2 className="text-[15px] font-semibold tracking-[-0.01em] text-[#f3f4f6]">{title}</h2>
+      <p className="mx-auto mt-1.5 max-w-xs text-[13px] leading-[1.45] text-[#9ca3af]">
+        {subtitle}
+      </p>
 
       <button
         type="button"
         disabled={disabled}
         onClick={() => inputRef.current?.click()}
-        className="mt-4 inline-flex min-h-[48px] w-full items-center justify-center gap-2 rounded-2xl bg-emerald-500 px-5 py-3 text-sm font-semibold text-zinc-950 transition-transform active:scale-[0.98] hover:bg-emerald-400"
+        className="mt-5 inline-flex min-h-[48px] w-full items-center justify-center rounded-xl bg-[#159969] px-5 text-[15px] font-medium text-white transition-colors hover:bg-[#18ad77] active:bg-[#12855b]"
       >
         {buttonLabel}
       </button>
 
-      <p className="mt-3 inline-flex items-center gap-1.5 text-[11px] text-zinc-400">
-        <ShieldCheck className="h-3.5 w-3.5 text-emerald-400" />
-        Processed locally on your device — never uploaded
+      <p className="mt-3 text-[12px] text-[#737b86]">
+        Processed privately on this device
       </p>
     </div>
   );

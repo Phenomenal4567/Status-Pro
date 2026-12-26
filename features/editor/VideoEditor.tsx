@@ -5,11 +5,10 @@ import Link from 'next/link';
 import {
   ArrowLeft,
   RotateCw,
-  Crop,
   AlertTriangle,
-  Sparkles,
-  Volume2,
-  VolumeX,
+  ChevronDown,
+  ChevronUp,
+  SlidersHorizontal,
 } from 'lucide-react';
 import { MediaDropzone } from '@/components/MediaDropzone';
 import { ProgressPanel } from '@/components/ProgressPanel';
@@ -29,11 +28,11 @@ import { processVideoEdit } from '@/lib/media/processor';
 import { normalizeMediaError } from '@/lib/media/errors';
 import { recordExport } from '@/lib/storage/db';
 
-const ASPECT_OPTIONS: Array<{ id: AspectRatioPreset; label: string; sub: string }> = [
-  { id: '9:16', label: '9:16', sub: 'Status Vertical' },
-  { id: '1:1', label: '1:1', sub: 'Square' },
-  { id: '16:9', label: '16:9', sub: 'Landscape' },
-  { id: 'original', label: 'Original', sub: 'Native Ratio' },
+const ASPECT_OPTIONS: Array<{ id: AspectRatioPreset; label: string }> = [
+  { id: '9:16', label: '9:16' },
+  { id: '1:1', label: '1:1' },
+  { id: '16:9', label: '16:9' },
+  { id: 'original', label: 'Original' },
 ];
 
 export function VideoEditor() {
@@ -45,13 +44,14 @@ export function VideoEditor() {
   const [trimEnd, setTrimEnd] = useState(0);
   const [rotate, setRotate] = useState<RotationDegrees>(0);
   const [aspectRatio, setAspectRatio] = useState<AspectRatioPreset>('9:16');
-  const [zoomPct, setZoomPct] = useState(100); // 100% to 200%
-  const [panX, setPanX] = useState(0); // -100 to 100 (%)
-  const [panY, setPanY] = useState(0); // -100 to 100 (%)
+  const [zoomPct, setZoomPct] = useState(100);
+  const [panX, setPanX] = useState(0);
+  const [panY, setPanY] = useState(0);
   const [maxLongEdge, setMaxLongEdge] = useState<'original' | '1920' | '1280'>('1920');
   const [preserveAudio, setPreserveAudio] = useState(true);
   const [outputFormat, setOutputFormat] = useState<VideoOutputFormat>('mp4');
   const [allowHdrToSdr, setAllowHdrToSdr] = useState(false);
+  const [showFineControls, setShowFineControls] = useState(false);
 
   const [processing, setProcessing] = useState(false);
   const [cancelling, setCancelling] = useState(false);
@@ -77,7 +77,6 @@ export function VideoEditor() {
     return getRotatedDimensions(metadata.width, metadata.height, rotate);
   }, [metadata, rotate]);
 
-  // Exact crop rectangle computed in post-rotation source coordinates (used for BOTH preview AND export!)
   const effectiveCrop: CropRect | null = useMemo(() => {
     if (!rotatedDims) return null;
     const base = calculateAspectCropRect(rotatedDims.width, rotatedDims.height, aspectRatio);
@@ -88,8 +87,8 @@ export function VideoEditor() {
     const maxShiftX = Math.max(0, rotatedDims.width - zoomedW);
     const maxShiftY = Math.max(0, rotatedDims.height - zoomedH);
 
-    const normX = (panX + 100) / 200; // 0..1
-    const normY = (panY + 100) / 200; // 0..1
+    const normX = (panX + 100) / 200;
+    const normY = (panY + 100) / 200;
 
     const x = Math.max(0, Math.min(maxShiftX, Math.round(maxShiftX * normX)));
     const y = Math.max(0, Math.min(maxShiftY, Math.round(maxShiftY * normY)));
@@ -117,7 +116,6 @@ export function VideoEditor() {
       setTrimStart(0);
       setTrimEnd(Number(meta.durationSec.toFixed(1)));
       setPreserveAudio(meta.hasAudio);
-      // Default to original aspect if already vertical/square, else 9:16 for Status
       setAspectRatio(meta.height > meta.width ? 'original' : '9:16');
     } catch (err) {
       const norm = normalizeMediaError(err, 'CORRUPTED_MEDIA');
@@ -147,7 +145,7 @@ export function VideoEditor() {
     setProcessing(true);
     setCancelling(false);
     setProgress(0.03);
-    setStage('Rendering edited composition locally…');
+    setStage('Rendering edited composition…');
     setEngineLabel('Detecting capabilities');
 
     const controller = new AbortController();
@@ -220,7 +218,6 @@ export function VideoEditor() {
     setError(null);
   };
 
-  // Compute CSS preview aspect ratio & transform matching exactCrop
   const previewAspectCss = useMemo(() => {
     if (!effectiveCrop) return '9 / 16';
     return `${effectiveCrop.width} / ${effectiveCrop.height}`;
@@ -231,7 +228,6 @@ export function VideoEditor() {
     const scaleX = rotatedDims.width / effectiveCrop.width;
     const scaleY = rotatedDims.height / effectiveCrop.height;
     const scale = Math.max(scaleX, scaleY);
-    // Center offset in percentage of rotated frame
     const cropCenterX = effectiveCrop.x + effectiveCrop.width / 2;
     const cropCenterY = effectiveCrop.y + effectiveCrop.height / 2;
     const shiftXPct = ((rotatedDims.width / 2 - cropCenterX) / rotatedDims.width) * 100;
@@ -244,20 +240,20 @@ export function VideoEditor() {
   }, [rotatedDims, effectiveCrop, rotate]);
 
   return (
-    <div className="space-y-4">
+    <div className="space-y-5">
       <div className="flex items-center gap-3">
         <Link
           href="/"
-          className="flex h-10 w-10 items-center justify-center rounded-2xl border border-white/[0.08] bg-[#131817] text-zinc-200 active:scale-95"
+          className="flex h-9 w-9 items-center justify-center rounded-xl border border-white/[0.09] bg-[#141619] text-[#d1d5db] transition-colors active:bg-[#1b1e22]"
           aria-label="Back to Home"
         >
           <ArrowLeft className="h-4 w-4" />
         </Link>
         <div>
-          <h1 className="text-lg font-semibold tracking-tight text-white">Video Editor</h1>
-          <p className="text-xs text-zinc-400">
-            Trim, crop, rotate &amp; frame cleanly to 9:16, 1:1, or 16:9
-          </p>
+          <h1 className="text-[18px] font-semibold tracking-[-0.015em] text-[#f3f4f6]">
+            Video Editor
+          </h1>
+          <p className="text-[13px] text-[#9ca3af]">Trim, rotate, and frame for Status</p>
         </div>
       </div>
 
@@ -265,46 +261,44 @@ export function VideoEditor() {
         <MediaDropzone
           accept="video/*,.mp4,.mov,.m4v,.webm,.mkv"
           title="Select a video to edit"
-          subtitle="Live framing preview matches your exported composition with orientation baked and no unintended black bars."
-          buttonLabel="Pick Video"
+          subtitle="Live framing preview matches your exported composition with clean orientation."
+          buttonLabel="Choose Video"
           onFilesSelected={handleSelectFiles}
         />
       )}
 
       {inspecting && (
-        <div className="rounded-2xl border border-white/[0.08] bg-[#131817] p-4 text-center text-xs text-zinc-300">
-          Reading video dimensions, rotation, and duration…
+        <div className="rounded-2xl border border-white/[0.08] bg-[#141619] p-4 text-center text-[13px] text-[#9ca3af]">
+          Inspecting video dimensions, orientation, and duration…
         </div>
       )}
 
       {error && (
         <div
           role="alert"
-          className="flex items-start gap-2.5 rounded-2xl border border-red-400/25 bg-red-500/10 p-3.5 text-xs text-red-200"
+          className="flex items-start gap-2.5 rounded-2xl border border-[#e05252]/30 bg-[#e05252]/10 p-3.5 text-[13px] text-[#f5b4b4]"
         >
-          <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-red-400" />
-          <p className="leading-relaxed">{error}</p>
+          <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-[#e05252]" />
+          <p className="leading-[1.45]">{error}</p>
         </div>
       )}
 
-      {file && metadata && previewUrl && (
-        <section className="rounded-3xl border border-white/[0.08] bg-[#131817] p-4 space-y-3">
-          <div className="flex items-center justify-between gap-2 text-xs">
-            <span className="truncate font-medium text-white">{file.name}</span>
+      {file && metadata && previewUrl && !processing && !outputItem && (
+        <section className="overflow-hidden rounded-2xl border border-white/[0.08] bg-[#141619]">
+          <div className="flex items-center justify-between gap-3 border-b border-white/[0.07] px-4 py-3">
+            <span className="truncate text-[14px] font-medium text-[#f3f4f6]">{file.name}</span>
             <button
               type="button"
-              disabled={processing}
               onClick={handleReset}
-              className="rounded-xl border border-white/10 px-2.5 py-1 text-[11px] font-medium text-zinc-300"
+              className="shrink-0 text-[13px] font-medium text-[#2cc289]"
             >
               Change
             </button>
           </div>
 
-          {/* Exact WYSIWYG Composition Viewport */}
-          <div className="flex justify-center rounded-2xl bg-[#070909] p-3">
+          <div className="flex justify-center bg-[#08090b] p-4">
             <div
-              className="relative max-h-[340px] w-full max-w-[260px] overflow-hidden rounded-xl bg-black ring-1 ring-emerald-400/35"
+              className="relative max-h-[320px] w-full max-w-[240px] overflow-hidden rounded-lg bg-black border border-white/[0.18]"
               style={{ aspectRatio: previewAspectCss }}
             >
               <video
@@ -325,12 +319,12 @@ export function VideoEditor() {
           </div>
 
           {effectiveCrop && (
-            <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-zinc-400">
+            <div className="flex items-center justify-between border-t border-white/[0.07] bg-[#101214] px-4 py-2 text-[12px] text-[#9ca3af] tabular-nums">
               <span>
-                Export crop: <strong className="text-zinc-200">{effectiveCrop.width}×{effectiveCrop.height}</strong>
+                Frame: <strong className="font-medium text-[#f3f4f6]">{effectiveCrop.width}×{effectiveCrop.height}</strong>
               </span>
               <span>
-                Trimmed: <strong className="text-emerald-300">{formatDuration(Math.max(0, trimEnd - trimStart))}</strong>
+                Clip: <strong className="font-medium text-[#f3f4f6]">{formatDuration(Math.max(0, trimEnd - trimStart))}</strong>
               </span>
               <span>{formatBytes(metadata.size)}</span>
             </div>
@@ -340,24 +334,21 @@ export function VideoEditor() {
 
       {file && metadata && !processing && !outputItem && (
         <>
-          <section className="rounded-3xl border border-white/[0.08] bg-[#131817] p-4 space-y-4 text-xs">
-            {/* Aspect ratio */}
+          <section className="rounded-2xl border border-white/[0.08] bg-[#141619] p-4 space-y-4">
+            {/* Aspect Ratio & Rotate */}
             <div className="space-y-2">
               <div className="flex items-center justify-between">
-                <span className="inline-flex items-center gap-1.5 font-semibold text-white">
-                  <Crop className="h-4 w-4 text-emerald-400" />
-                  Aspect Ratio
-                </span>
+                <span className="text-[12px] font-medium text-[#9ca3af]">Aspect Ratio</span>
                 <button
                   type="button"
                   onClick={handleRotate90}
-                  className="inline-flex items-center gap-1.5 rounded-xl border border-white/10 bg-[#0b0e0d] px-3 py-1.5 text-[11px] font-medium text-emerald-300 active:scale-95"
+                  className="inline-flex min-h-[32px] items-center gap-1.5 rounded-lg border border-white/[0.1] bg-[#1b1e22] px-2.5 text-[12px] font-medium text-[#f3f4f6] active:bg-white/[0.1]"
                 >
-                  <RotateCw className="h-3.5 w-3.5" />
+                  <RotateCw className="h-3.5 w-3.5 text-[#2cc289]" />
                   Rotate ({rotate}°)
                 </button>
               </div>
-              <div className="grid grid-cols-4 gap-2">
+              <div className="grid grid-cols-4 gap-1 rounded-xl border border-white/[0.07] bg-[#101214] p-1">
                 {ASPECT_OPTIONS.map((opt) => (
                   <button
                     key={opt.id}
@@ -367,75 +358,26 @@ export function VideoEditor() {
                       setPanX(0);
                       setPanY(0);
                     }}
-                    className={`rounded-2xl border px-2 py-2.5 text-center ${
+                    className={`min-h-[36px] rounded-lg text-[13px] font-medium transition-colors ${
                       aspectRatio === opt.id
-                        ? 'border-emerald-400/50 bg-emerald-500/12 text-white'
-                        : 'border-white/[0.08] bg-[#0b0e0d] text-zinc-300'
+                        ? 'bg-[#1b1e22] text-[#f3f4f6] border border-white/[0.1]'
+                        : 'text-[#9ca3af] hover:text-[#f3f4f6]'
                     }`}
                   >
-                    <span className="block text-xs font-semibold">{opt.label}</span>
-                    <span className="block text-[9px] text-zinc-400">{opt.sub}</span>
+                    {opt.label}
                   </button>
                 ))}
               </div>
             </div>
 
-            {/* Crop Zoom & Pan */}
-            <div className="space-y-2.5 border-t border-white/[0.06] pt-3">
-              <div className="space-y-1">
-                <div className="flex justify-between">
-                  <label className="font-medium text-zinc-300">Crop Zoom</label>
-                  <span className="font-mono text-emerald-300">{zoomPct}%</span>
-                </div>
-                <input
-                  type="range"
-                  min={100}
-                  max={200}
-                  step={2}
-                  value={zoomPct}
-                  onChange={(e) => setZoomPct(Number(e.target.value))}
-                  className="w-full"
-                />
-              </div>
-
-              <div className="grid grid-cols-2 gap-3">
-                <div className="space-y-1">
-                  <div className="flex justify-between text-[11px]">
-                    <span className="text-zinc-400">Horizontal Pan</span>
-                    <span className="font-mono text-zinc-200">{panX}%</span>
-                  </div>
-                  <input
-                    type="range"
-                    min={-100}
-                    max={100}
-                    value={panX}
-                    onChange={(e) => setPanX(Number(e.target.value))}
-                    className="w-full"
-                  />
-                </div>
-                <div className="space-y-1">
-                  <div className="flex justify-between text-[11px]">
-                    <span className="text-zinc-400">Vertical Pan</span>
-                    <span className="font-mono text-zinc-200">{panY}%</span>
-                  </div>
-                  <input
-                    type="range"
-                    min={-100}
-                    max={100}
-                    value={panY}
-                    onChange={(e) => setPanY(Number(e.target.value))}
-                    className="w-full"
-                  />
-                </div>
-              </div>
-            </div>
-
             {/* Trim */}
-            <div className="grid grid-cols-2 gap-3 border-t border-white/[0.06] pt-3">
+            <div className="grid grid-cols-2 gap-3 border-t border-white/[0.07] pt-3.5">
               <div className="space-y-1">
-                <div className="flex justify-between">
-                  <label className="font-medium text-zinc-300">Trim Start</label>
-                  <span className="font-mono text-emerald-300">{trimStart.toFixed(1)}s</span>
+                <div className="flex justify-between text-[12px]">
+                  <label className="text-[#9ca3af]">Trim Start</label>
+                  <span className="font-medium text-[#f3f4f6] tabular-nums">
+                    {trimStart.toFixed(1)}s
+                  </span>
                 </div>
                 <input
                   type="range"
@@ -448,9 +390,11 @@ export function VideoEditor() {
                 />
               </div>
               <div className="space-y-1">
-                <div className="flex justify-between">
-                  <label className="font-medium text-zinc-300">Trim End</label>
-                  <span className="font-mono text-emerald-300">{trimEnd.toFixed(1)}s</span>
+                <div className="flex justify-between text-[12px]">
+                  <label className="text-[#9ca3af]">Trim End</label>
+                  <span className="font-medium text-[#f3f4f6] tabular-nums">
+                    {trimEnd.toFixed(1)}s
+                  </span>
                 </div>
                 <input
                   type="range"
@@ -464,83 +408,161 @@ export function VideoEditor() {
               </div>
             </div>
 
-            {/* Export Resolution & Audio */}
-            <div className="grid grid-cols-3 gap-2 border-t border-white/[0.06] pt-3">
-              <select
-                value={maxLongEdge}
-                onChange={(e) =>
-                  setMaxLongEdge(e.target.value as 'original' | '1920' | '1280')
-                }
-                aria-label="Export resolution cap"
-                className="min-h-[42px] rounded-xl border border-white/10 bg-[#0b0e0d] px-2.5 text-xs text-white"
-              >
-                <option value="1920">Up to 1080p</option>
-                <option value="original">Native Res</option>
-                <option value="1280">Up to 720p</option>
-              </select>
-
-              <select
-                value={outputFormat}
-                onChange={(e) => setOutputFormat(e.target.value as VideoOutputFormat)}
-                aria-label="Output format"
-                className="min-h-[42px] rounded-xl border border-white/10 bg-[#0b0e0d] px-2.5 text-xs text-white"
-              >
-                <option value="mp4">MP4</option>
-                <option value="mov">MOV</option>
-              </select>
-
-              {metadata.hasAudio ? (
-                <button
-                  type="button"
-                  onClick={() => setPreserveAudio((v) => !v)}
-                  className="flex min-h-[42px] items-center justify-center gap-1.5 rounded-xl border border-white/10 bg-[#0b0e0d] px-2.5 text-xs font-medium text-zinc-200"
-                >
-                  {preserveAudio ? (
-                    <Volume2 className="h-3.5 w-3.5 text-emerald-400" />
-                  ) : (
-                    <VolumeX className="h-3.5 w-3.5 text-zinc-500" />
-                  )}
-                  {preserveAudio ? 'Audio' : 'Muted'}
-                </button>
-              ) : (
-                <div className="flex min-h-[42px] items-center justify-center rounded-xl bg-white/[0.03] text-[11px] text-zinc-500">
-                  Silent
-                </div>
-              )}
-            </div>
-
             {metadata.isHdr && (
-              <label className="flex items-start gap-2.5 rounded-2xl border border-amber-400/25 bg-amber-500/10 p-3 text-[11px] text-amber-100 cursor-pointer">
+              <label className="flex items-start gap-2.5 rounded-xl border border-[#d99b26]/30 bg-[#d99b26]/10 p-3 text-[12px] text-[#edd08a] cursor-pointer">
                 <input
                   type="checkbox"
                   checked={allowHdrToSdr}
                   onChange={(e) => setAllowHdrToSdr(e.target.checked)}
-                  className="mt-0.5 h-4 w-4 accent-emerald-500"
+                  className="mt-0.5 h-4 w-4 accent-[#159969]"
                 />
                 <span>
-                  HDR video detected. Editing requires re-encoding, which may convert HDR to SDR in
-                  the browser. Check to acknowledge and proceed.
+                  HDR video detected. Editing re-encodes frames and may convert HDR to SDR. Check
+                  to proceed.
                 </span>
               </label>
+            )}
+          </section>
+
+          {/* Progressive Disclosure: Crop Zoom/Pan & Export Settings */}
+          <section className="overflow-hidden rounded-2xl border border-white/[0.08] bg-[#141619]">
+            <button
+              type="button"
+              onClick={() => setShowFineControls((v) => !v)}
+              className="flex min-h-[48px] w-full items-center justify-between px-4 py-3 text-[14px] font-medium text-[#d1d5db]"
+            >
+              <span className="inline-flex items-center gap-2">
+                <SlidersHorizontal className="h-4 w-4 text-[#9ca3af]" />
+                Framing &amp; Export Settings
+              </span>
+              {showFineControls ? (
+                <ChevronUp className="h-4 w-4 text-[#737b86]" />
+              ) : (
+                <ChevronDown className="h-4 w-4 text-[#737b86]" />
+              )}
+            </button>
+
+            {showFineControls && (
+              <div className="border-t border-white/[0.07] p-4 space-y-4 text-[13px]">
+                <div className="space-y-1">
+                  <div className="flex justify-between text-[12px]">
+                    <label className="text-[#9ca3af]">Crop Zoom</label>
+                    <span className="font-medium text-[#f3f4f6] tabular-nums">{zoomPct}%</span>
+                  </div>
+                  <input
+                    type="range"
+                    min={100}
+                    max={200}
+                    step={2}
+                    value={zoomPct}
+                    onChange={(e) => setZoomPct(Number(e.target.value))}
+                    className="w-full"
+                  />
+                </div>
+
+                <div className="grid grid-cols-2 gap-3">
+                  <div className="space-y-1">
+                    <div className="flex justify-between text-[12px]">
+                      <span className="text-[#9ca3af]">Pan X</span>
+                      <span className="font-medium text-[#f3f4f6] tabular-nums">{panX}%</span>
+                    </div>
+                    <input
+                      type="range"
+                      min={-100}
+                      max={100}
+                      value={panX}
+                      onChange={(e) => setPanX(Number(e.target.value))}
+                      className="w-full"
+                    />
+                  </div>
+                  <div className="space-y-1">
+                    <div className="flex justify-between text-[12px]">
+                      <span className="text-[#9ca3af]">Pan Y</span>
+                      <span className="font-medium text-[#f3f4f6] tabular-nums">{panY}%</span>
+                    </div>
+                    <input
+                      type="range"
+                      min={-100}
+                      max={100}
+                      value={panY}
+                      onChange={(e) => setPanY(Number(e.target.value))}
+                      className="w-full"
+                    />
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-3 gap-2 border-t border-white/[0.07] pt-3.5">
+                  <select
+                    value={maxLongEdge}
+                    onChange={(e) =>
+                      setMaxLongEdge(e.target.value as 'original' | '1920' | '1280')
+                    }
+                    aria-label="Export resolution cap"
+                    className="min-h-[42px] rounded-xl border border-white/[0.1] bg-[#101214] px-2.5 text-[13px] text-[#f3f4f6]"
+                  >
+                    <option value="1920">Up to 1080p</option>
+                    <option value="original">Native</option>
+                    <option value="1280">Up to 720p</option>
+                  </select>
+
+                  <select
+                    value={outputFormat}
+                    onChange={(e) => setOutputFormat(e.target.value as VideoOutputFormat)}
+                    aria-label="Output format"
+                    className="min-h-[42px] rounded-xl border border-white/[0.1] bg-[#101214] px-2.5 text-[13px] text-[#f3f4f6]"
+                  >
+                    <option value="mp4">MP4</option>
+                    <option value="mov">MOV</option>
+                  </select>
+
+                  {metadata.hasAudio ? (
+                    <button
+                      type="button"
+                      onClick={() => setPreserveAudio((v) => !v)}
+                      className="flex min-h-[42px] items-center justify-center gap-1.5 rounded-xl border border-white/[0.1] bg-[#101214] px-2.5 text-[13px] text-[#f3f4f6]"
+                    >
+                      <span
+                        className={`h-2 w-2 rounded-full ${
+                          preserveAudio ? 'bg-[#2cc289]' : 'bg-[#737b86]'
+                        }`}
+                      />
+                      {preserveAudio ? 'Audio' : 'Muted'}
+                    </button>
+                  ) : (
+                    <div className="flex min-h-[42px] items-center justify-center rounded-xl bg-[#101214] text-[12px] text-[#737b86]">
+                      Silent
+                    </div>
+                  )}
+                </div>
+              </div>
             )}
           </section>
 
           <button
             type="button"
             onClick={handleExport}
-            className="flex min-h-[52px] w-full items-center justify-center gap-2 rounded-2xl bg-emerald-500 px-5 py-3.5 text-sm font-semibold text-zinc-950 hover:bg-emerald-400 active:scale-[0.98]"
+            className="flex min-h-[50px] w-full items-center justify-center rounded-xl bg-[#159969] px-5 text-[15px] font-medium text-white transition-colors hover:bg-[#18ad77] active:bg-[#12855b]"
           >
-            <Sparkles className="h-4 w-4" />
             Export Edited Video
           </button>
         </>
       )}
 
-      {processing && (
+      {processing && file && metadata && (
         <ProgressPanel
           progress={progress}
           stage={stage}
           engineLabel={engineLabel}
+          summary={{
+            filename: file.name,
+            resolution: `${metadata.width}×${metadata.height}`,
+            targetResolution: effectiveCrop
+              ? `${effectiveCrop.width}×${effectiveCrop.height}`
+              : undefined,
+            durationSec: Math.max(0.1, trimEnd - trimStart),
+            originalSize: metadata.size,
+            presetLabel: `${aspectRatio} · ${rotate}°`,
+          }}
           onCancel={() => {
             setCancelling(true);
             abortRef.current?.abort();

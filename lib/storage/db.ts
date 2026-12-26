@@ -278,6 +278,29 @@ export async function cleanupAbandonedJobs(maxAgeMs = 15 * 60 * 1000): Promise<{
   return { abandonedJobsMarked, tempFilesDeleted };
 }
 
+export async function listAbandonedJobs(): Promise<JobRecord[]> {
+  try {
+    const jobs = await runTx<JobRecord[]>(STORE_JOBS, 'readonly', (s) => s.getAll());
+    return jobs
+      .filter((j) => j.status === 'abandoned')
+      .sort((a, b) => b.updatedAt - a.updatedAt);
+  } catch {
+    return [];
+  }
+}
+
+export async function dismissAbandonedJobs(): Promise<void> {
+  try {
+    const jobs = await runTx<JobRecord[]>(STORE_JOBS, 'readonly', (s) => s.getAll());
+    const abandoned = jobs.filter((j) => j.status === 'abandoned');
+    for (const j of abandoned) {
+      await runTx(STORE_JOBS, 'readwrite', (s) => s.delete(j.id));
+    }
+  } catch {
+    // ignore
+  }
+}
+
 export interface StorageSummary {
   exportsCount: number;
   storedGalleryCount: number;

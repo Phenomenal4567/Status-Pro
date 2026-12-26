@@ -11,6 +11,11 @@ export interface CodecSupportMap {
   aacDecode: boolean;
   opusEncode: boolean;
   opusDecode: boolean;
+  // Hardware-specific probes (optional for backwards-compatible mocks)
+  hardwareAvcEncode?: boolean;
+  hardwareAvc1080pEncode?: boolean;
+  hardwareAvc4kEncode?: boolean;
+  hardwareHevcDecode?: boolean;
 }
 
 export interface BrowserCapabilities {
@@ -32,7 +37,13 @@ export interface BrowserCapabilities {
   detectedAt: number;
 }
 
-async function probeVideoEncoder(codec: string, width = 1280, height = 720): Promise<boolean> {
+async function probeVideoEncoder(
+  codec: string,
+  width = 1280,
+  height = 720,
+  bitrate = 4_000_000,
+  hardwareAcceleration: HardwareAcceleration = 'no-preference',
+): Promise<boolean> {
   if (typeof VideoEncoder === 'undefined' || typeof VideoEncoder.isConfigSupported !== 'function') {
     return false;
   }
@@ -41,8 +52,9 @@ async function probeVideoEncoder(codec: string, width = 1280, height = 720): Pro
       codec,
       width,
       height,
-      bitrate: 4_000_000,
+      bitrate,
       framerate: 30,
+      hardwareAcceleration,
     });
     return Boolean(res?.supported);
   } catch {
@@ -50,12 +62,18 @@ async function probeVideoEncoder(codec: string, width = 1280, height = 720): Pro
   }
 }
 
-async function probeVideoDecoder(codec: string): Promise<boolean> {
+async function probeVideoDecoder(
+  codec: string,
+  hardwareAcceleration: HardwareAcceleration = 'no-preference',
+): Promise<boolean> {
   if (typeof VideoDecoder === 'undefined' || typeof VideoDecoder.isConfigSupported !== 'function') {
     return false;
   }
   try {
-    const res = await VideoDecoder.isConfigSupported({ codec });
+    const res = await VideoDecoder.isConfigSupported({
+      codec,
+      hardwareAcceleration,
+    });
     return Boolean(res?.supported);
   } catch {
     return false;
@@ -95,16 +113,25 @@ async function probeAudioDecoder(codec: string): Promise<boolean> {
   }
 }
 
-async function probeAnyVideoEncoder(codecs: string[]): Promise<boolean> {
+async function probeAnyVideoEncoder(
+  codecs: string[],
+  width = 1280,
+  height = 720,
+  bitrate = 4_000_000,
+  hardwareAcceleration: HardwareAcceleration = 'no-preference',
+): Promise<boolean> {
   for (const c of codecs) {
-    if (await probeVideoEncoder(c)) return true;
+    if (await probeVideoEncoder(c, width, height, bitrate, hardwareAcceleration)) return true;
   }
   return false;
 }
 
-async function probeAnyVideoDecoder(codecs: string[]): Promise<boolean> {
+async function probeAnyVideoDecoder(
+  codecs: string[],
+  hardwareAcceleration: HardwareAcceleration = 'no-preference',
+): Promise<boolean> {
   for (const c of codecs) {
-    if (await probeVideoDecoder(c)) return true;
+    if (await probeVideoDecoder(c, hardwareAcceleration)) return true;
   }
   return false;
 }
@@ -129,8 +156,8 @@ export function clearCapabilitiesCache(): void {
 }
 
 /**
- * Probes actual browser and WebCodecs capabilities without hardcoded device assumptions.
- * Each codec (AVC, HEVC, VP9, AV1, AAC, Opus) is checked independently for encode and decode.
+ * Probes actual browser and WebCodecs capabilities (including explicit hardware acceleration
+ * support across 720p, 1080p, and 4K) without hardcoded device assumptions.
  */
 export async function detectBrowserCapabilities(forceRefresh = false): Promise<BrowserCapabilities> {
   if (cachedCapabilities && !forceRefresh) {
@@ -155,11 +182,19 @@ export async function detectBrowserCapabilities(forceRefresh = false): Promise<B
     typeof navigator.share === 'function' &&
     typeof navigator.canShare === 'function';
 
+  const avcCodecs = ['avc1.640028', 'avc1.4d002a', 'avc1.42001f'];
+  const avc4kCodecs = ['avc1.640033', 'avc1.640032', 'avc1.4d0033'];
+  const hevcCodecs = ['hvc1.1.6.L93.B0', 'hev1.1.6.L93.B0'];
+
   const [
     avcEncode,
     avcDecode,
+    hardwareAvcEncode,
+    hardwareAvc1080pEncode,
+    hardwareAvc4kEncode,
     hevcEncode,
     hevcDecode,
+    hardwareHevcDecode,
     vp9Encode,
     vp9Decode,
     av1Encode,
@@ -169,14 +204,18 @@ export async function detectBrowserCapabilities(forceRefresh = false): Promise<B
     opusEncode,
     opusDecode,
   ] = await Promise.all([
-    probeAnyVideoEncoder(['avc1.640028', 'avc1.4d002a', 'avc1.42001f']),
-    probeAnyVideoDecoder(['avc1.640028', 'avc1.4d002a', 'avc1.42001f']),
-    probeAnyVideoEncoder(['hvc1.1.6.L93.B0', 'hev1.1.6.L93.B0']),
-    probeAnyVideoDecoder(['hvc1.1.6.L93.B0', 'hev1.1.6.L93.B0']),
-    probeAnyVideoEncoder(['vp09.00.10.08']),
-    probeAnyVideoDecoder(['vp09.00.10.08']),
-    probeAnyVideoEncoder(['av01.0.04M.08']),
-    probeAnyVideoDecoder(['av01.0.04M.08']),
+    probeAnyVideoEncoder(avcCodecs, 1280, 720, 4_000_000, 'no-preference'),
+    probeAnyVideoDecoder(avcCodecs, 'no-preference'),
+    probeAnyVideoEncoder(avcCodecs, 1280, 720, 4_000_000, 'prefer-hardware'),
+    probeAnyVideoEncoder(avcCodecs, 1920, 1080, 7_500_000, 'prefer-hardware'),
+    probeAnyVideoEncoder(avc4kCodecs, 3840, 2160, 16_000_000, 'prefer-hardware'),
+    probeAnyVideoEncoder(hevcCodecs, 1280, 720, 4_000_000, 'no-preference'),
+    probeAnyVideoDecoder(hevcCodecs, 'no-preference'),
+    probeAnyVideoDecoder(hevcCodecs, 'prefer-hardware'),
+    probeAnyVideoEncoder(['vp09.00.10.08'], 1280, 720, 4_000_000, 'no-preference'),
+    probeAnyVideoDecoder(['vp09.00.10.08'], 'no-preference'),
+    probeAnyVideoEncoder(['av01.0.04M.08'], 1280, 720, 4_000_000, 'no-preference'),
+    probeAnyVideoDecoder(['av01.0.04M.08'], 'no-preference'),
     probeAudioEncoder('mp4a.40.2'),
     probeAudioDecoder('mp4a.40.2'),
     probeAudioEncoder('opus'),
@@ -192,9 +231,6 @@ export async function detectBrowserCapabilities(forceRefresh = false): Promise<B
   const ua = nav?.userAgent ?? '';
   const isLikelyMobile = /iPhone|iPad|iPod|Android|Mobile/i.test(ua);
 
-  // Conservative memory-safe concurrency limits:
-  // Video encoding consumes significant RAM & hardware sessions (especially on iOS Safari),
-  // so keep concurrent video tasks at 1 unless explicitly warranted.
   const recommendedVideoConcurrency = 1;
   const recommendedPhotoConcurrency =
     isLikelyMobile || (deviceMemoryGb !== null && deviceMemoryGb <= 4)
@@ -224,6 +260,10 @@ export async function detectBrowserCapabilities(forceRefresh = false): Promise<B
       aacDecode,
       opusEncode,
       opusDecode,
+      hardwareAvcEncode,
+      hardwareAvc1080pEncode,
+      hardwareAvc4kEncode,
+      hardwareHevcDecode,
     },
     deviceMemoryGb,
     hardwareConcurrency,
@@ -247,16 +287,26 @@ export interface EngineSelectionInput {
   requiresVideoTranscode: boolean;
   hasAudio: boolean;
   isHdr?: boolean;
+  /** Exact track-level WebCodecs decodeability probed by Mediabunny when available */
+  trackCanDecodeVideo?: boolean;
+  trackCanDecodeAudio?: boolean;
+  /** Target output dimensions for hardware-acceleration routing */
+  targetWidth?: number;
+  targetHeight?: number;
 }
 
 export interface EngineSelectionDecision {
   engine: SelectedVideoEngine;
   reason: string;
   canStreamCopy: boolean;
+  audioCanStreamCopy: boolean;
+  hardwareAcceleration: 'prefer-hardware' | 'no-preference';
   warnings: string[];
 }
 
-function normalizeCodecFamily(codec?: string | null): 'avc' | 'hevc' | 'vp9' | 'av1' | 'aac' | 'opus' | 'other' {
+export function normalizeCodecFamily(
+  codec?: string | null,
+): 'avc' | 'hevc' | 'vp9' | 'av1' | 'aac' | 'opus' | 'other' {
   if (!codec) return 'other';
   const c = codec.toLowerCase();
   if (c.includes('avc') || c.includes('h264') || c.includes('h.264')) return 'avc';
@@ -268,16 +318,34 @@ function normalizeCodecFamily(codec?: string | null): 'avc' | 'hevc' | 'vp9' | '
   return 'other';
 }
 
+export function isAudioCodecContainerCompatible(
+  audioCodec: string | null | undefined,
+  outputFormat: 'mp4' | 'mov' | 'webm',
+): boolean {
+  const family = normalizeCodecFamily(audioCodec);
+  if (outputFormat === 'webm') return family === 'opus';
+  return family === 'aac' || family === 'opus';
+}
+
+export function isVideoCodecContainerCompatible(
+  videoCodec: string | null | undefined,
+  outputFormat: 'mp4' | 'mov' | 'webm',
+): boolean {
+  const family = normalizeCodecFamily(videoCodec);
+  if (outputFormat === 'webm') return family === 'vp9' || family === 'av1';
+  return family === 'avc' || family === 'hevc' || family === 'av1';
+}
+
 /**
  * Pure, deterministic processing router that inspects actual detected capabilities
- * and selects Mediabunny+WebCodecs, FFmpeg.wasm fallback, or explains why an operation is unsupported.
+ * and track-level metadata to select Mediabunny remux, hardware-preferred WebCodecs,
+ * lazy FFmpeg.wasm fallback, or an explicit unsupported error.
  */
 export function selectVideoProcessingEngine(
   input: EngineSelectionInput,
 ): EngineSelectionDecision {
   const { capabilities, targetOutputFormat, preferStreamCopy, requiresVideoTranscode, hasAudio } = input;
   const srcVideo = normalizeCodecFamily(input.sourceVideoCodec);
-  const srcAudio = normalizeCodecFamily(input.sourceAudioCodec);
   const warnings: string[] = [];
 
   if (input.isHdr) {
@@ -288,27 +356,25 @@ export function selectVideoProcessingEngine(
 
   const mp4OrMov = targetOutputFormat === 'mp4' || targetOutputFormat === 'mov';
 
-  // Stream-copy / remux check: Mediabunny can remux compatible MP4/MOV streams without decoding!
-  const videoCopyCompatible =
-    mp4OrMov
-      ? srcVideo === 'avc' || srcVideo === 'hevc' || srcVideo === 'av1'
-      : srcVideo === 'vp9' || srcVideo === 'av1';
-  const audioCopyCompatible =
-    !hasAudio ||
-    (mp4OrMov ? srcAudio === 'aac' || srcAudio === 'opus' : srcAudio === 'opus');
-  const canStreamCopy = Boolean(preferStreamCopy && !requiresVideoTranscode && videoCopyCompatible && audioCopyCompatible);
+  const videoCopyCompatible = isVideoCodecContainerCompatible(input.sourceVideoCodec, targetOutputFormat);
+  const audioCopyCompatible = !hasAudio || isAudioCodecContainerCompatible(input.sourceAudioCodec, targetOutputFormat);
+  const canStreamCopy = Boolean(
+    preferStreamCopy && !requiresVideoTranscode && videoCopyCompatible && audioCopyCompatible,
+  );
 
   if (canStreamCopy) {
     return {
       engine: 'mediabunny-webcodecs',
       reason: 'Compatible streams detected — using Mediabunny direct remuxing without re-encoding.',
       canStreamCopy: true,
+      audioCanStreamCopy: audioCopyCompatible,
+      hardwareAcceleration: 'no-preference',
       warnings,
     };
   }
 
-  // Check if Mediabunny + WebCodecs can decode the source and encode the target
-  const canDecodeSource =
+  // Prefer exact track-level decode check when provided, otherwise fall back to codec family probe
+  const genericCanDecodeSource =
     srcVideo === 'avc'
       ? capabilities.codecs.avcDecode
       : srcVideo === 'hevc'
@@ -319,22 +385,45 @@ export function selectVideoProcessingEngine(
             ? capabilities.codecs.av1Decode
             : false;
 
+  const canDecodeSource =
+    typeof input.trackCanDecodeVideo === 'boolean'
+      ? input.trackCanDecodeVideo || genericCanDecodeSource
+      : genericCanDecodeSource;
+
   const canEncodeTargetVideo = mp4OrMov
     ? capabilities.codecs.avcEncode
     : capabilities.codecs.vp9Encode || capabilities.codecs.av1Encode;
 
-  // Audio can either be stream-copied (if already compatible) or transcoded via AudioDecoder+AudioEncoder
+  // Audio can be stream-copied directly when container-compatible (no AudioEncoder needed!)
+  // or transcoded when AudioEncoder supports the target codec.
   const canHandleAudio =
     !hasAudio ||
     audioCopyCompatible ||
     (mp4OrMov ? capabilities.codecs.aacEncode : capabilities.codecs.opusEncode);
 
+  // Determine whether hardware acceleration was confirmed for the target resolution
+  const targetPixels = (input.targetWidth ?? 1920) * (input.targetHeight ?? 1080);
+  const hwSupportedForTarget = mp4OrMov
+    ? targetPixels > 1920 * 1080
+      ? Boolean(capabilities.codecs.hardwareAvc4kEncode)
+      : targetPixels > 1280 * 720
+        ? Boolean(capabilities.codecs.hardwareAvc1080pEncode ?? capabilities.codecs.hardwareAvcEncode)
+        : Boolean(capabilities.codecs.hardwareAvcEncode)
+    : false;
+
+  const hardwareAcceleration: 'prefer-hardware' | 'no-preference' = hwSupportedForTarget
+    ? 'prefer-hardware'
+    : 'no-preference';
+
   if (capabilities.hasWebCodecs && canDecodeSource && canEncodeTargetVideo && canHandleAudio) {
     return {
       engine: 'mediabunny-webcodecs',
-      reason:
-        'Using hardware-accelerated browser WebCodecs via Mediabunny for fast, high-quality local processing.',
+      reason: hwSupportedForTarget
+        ? 'Using hardware-accelerated browser WebCodecs via Mediabunny for fast, high-quality local processing.'
+        : 'Using browser WebCodecs via Mediabunny for local processing.',
       canStreamCopy: false,
+      audioCanStreamCopy: audioCopyCompatible,
+      hardwareAcceleration,
       warnings,
     };
   }
@@ -361,6 +450,8 @@ export function selectVideoProcessingEngine(
       engine: 'ffmpeg-wasm',
       reason: 'Selected lazy-loaded FFmpeg.wasm fallback engine for codec compatibility.',
       canStreamCopy: false,
+      audioCanStreamCopy: audioCopyCompatible,
+      hardwareAcceleration: 'no-preference',
       warnings,
     };
   }
@@ -370,6 +461,8 @@ export function selectVideoProcessingEngine(
     reason:
       'Neither WebCodecs nor WebAssembly is available in this browser to process this video locally.',
     canStreamCopy: false,
+    audioCanStreamCopy: false,
+    hardwareAcceleration: 'no-preference',
     warnings,
   };
 }

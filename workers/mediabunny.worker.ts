@@ -30,6 +30,8 @@ export type WorkerResponseMessage =
         engineUsed: 'mediabunny-webcodecs' | 'mediabunny-remux';
         streamCopied: boolean;
         audioPreserved: boolean;
+        audioStreamCopied?: boolean;
+        hardwareAccelerated?: boolean;
         notes: string[];
       };
     }

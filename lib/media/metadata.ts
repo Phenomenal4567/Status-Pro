@@ -161,7 +161,6 @@ export async function inspectVideoMetadata(
 
     const [
       durationFromMeta,
-      computedDuration,
       displayWidth,
       displayHeight,
       codedWidth,
@@ -177,7 +176,6 @@ export async function inspectVideoMetadata(
       avgBitrate,
     ] = await Promise.all([
       input.getDurationFromMetadata().catch(() => null),
-      input.computeDuration().catch(() => 0),
       videoTrack.getDisplayWidth(),
       videoTrack.getDisplayHeight(),
       videoTrack.getCodedWidth(),
@@ -190,13 +188,16 @@ export async function inspectVideoMetadata(
       videoTrack.hasHighDynamicRange().catch(() => false),
       videoTrack.canDecode().catch(() => false),
       videoTrack
-        .computeFrameRateMetrics({ targetPacketCount: 180 })
+        .computeFrameRateMetrics({ targetPacketCount: 90 })
         .catch(() => null),
       videoTrack.getAverageBitrate().catch(() => null),
     ]);
 
+    // Only pay the cost of packet-scanning duration if container metadata lacks it
     const durationSec =
-      computedDuration > 0 ? computedDuration : (durationFromMeta ?? 0);
+      durationFromMeta !== null && Number.isFinite(durationFromMeta) && durationFromMeta > 0
+        ? durationFromMeta
+        : await input.computeDuration().catch(() => 0);
 
     let audioCodec: string | null = null;
     let audioChannels: number | null = null;

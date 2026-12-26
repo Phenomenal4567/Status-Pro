@@ -4,15 +4,11 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
 import {
   ArrowLeft,
-  Film,
-  Sliders,
   AlertTriangle,
-  Volume2,
-  VolumeX,
   ChevronDown,
   ChevronUp,
-  Sparkles,
-  Info,
+  SlidersHorizontal,
+  Check,
 } from 'lucide-react';
 import { MediaDropzone } from '@/components/MediaDropzone';
 import { ProgressPanel } from '@/components/ProgressPanel';
@@ -20,6 +16,7 @@ import { ExportActionsCard, type ExportOutputItem } from '@/components/ExportAct
 import { inspectVideoMetadata, type VideoMetadata } from '@/lib/media/metadata';
 import { formatBytes, formatDuration } from '@/lib/media/naming';
 import {
+  planVideoOptimization,
   VIDEO_PRESETS,
   type EncodingQualityLevel,
   type VideoOutputFormat,
@@ -86,6 +83,44 @@ export function VideoOptimizer() {
     };
   }, [previewUrl]);
 
+  const activePlan = useMemo(() => {
+    if (!metadata) return null;
+    const maxLongEdge =
+      resolutionCap === 'preset'
+        ? undefined
+        : resolutionCap === 'original'
+          ? null
+          : Number(resolutionCap);
+    const targetFps = fpsMode === 'original' ? null : Number(fpsMode);
+    return planVideoOptimization({
+      width: metadata.width,
+      height: metadata.height,
+      fps: metadata.fps,
+      durationSec: metadata.durationSec,
+      fileSizeBytes: metadata.size,
+      bitrateBps: metadata.bitrateBps,
+      videoCodec: metadata.videoCodec,
+      audioCodec: metadata.audioCodec,
+      hasAudio: metadata.hasAudio,
+      isHdr: metadata.isHdr,
+      preset,
+      maxLongEdge,
+      customBitrateMbps: customBitrateMode === 'custom' ? customBitrateMbps : null,
+      targetFps,
+      preserveAudio: metadata.hasAudio ? preserveAudio : false,
+      outputFormat,
+    });
+  }, [
+    metadata,
+    preset,
+    resolutionCap,
+    customBitrateMode,
+    customBitrateMbps,
+    fpsMode,
+    preserveAudio,
+    outputFormat,
+  ]);
+
   const handleSelectFiles = async (files: File[]) => {
     const selected = files[0];
     if (!selected) return;
@@ -122,8 +157,8 @@ export function VideoOptimizer() {
     setProcessing(true);
     setCancelling(false);
     setProgress(0.02);
-    setStage('Preparing local video pipeline…');
-    setEngineLabel('Detecting capabilities');
+    setStage('Inspecting device capabilities…');
+    setEngineLabel('Preparing pipeline');
 
     const controller = new AbortController();
     abortRef.current = controller;
@@ -213,136 +248,133 @@ export function VideoOptimizer() {
   const activePresetDef = VIDEO_PRESETS[preset];
 
   return (
-    <div className="space-y-4">
+    <div className="space-y-5">
+      {/* Tool Header */}
       <div className="flex items-center gap-3">
         <Link
           href="/"
-          className="flex h-10 w-10 items-center justify-center rounded-2xl border border-white/[0.08] bg-[#131817] text-zinc-200 active:scale-95"
+          className="flex h-9 w-9 items-center justify-center rounded-xl border border-white/[0.09] bg-[#141619] text-[#d1d5db] transition-colors active:bg-[#1b1e22]"
           aria-label="Back to Home"
         >
           <ArrowLeft className="h-4 w-4" />
         </Link>
         <div>
-          <h1 className="text-lg font-semibold tracking-tight text-white">Video Optimizer</h1>
-          <p className="text-xs text-zinc-400">
-            High-clarity local video encoding for WhatsApp Status
-          </p>
+          <h1 className="text-[18px] font-semibold tracking-[-0.015em] text-[#f3f4f6]">
+            Video Optimizer
+          </h1>
+          <p className="text-[13px] text-[#9ca3af]">Prepare video for WhatsApp Status</p>
         </div>
       </div>
 
       {!file && (
         <MediaDropzone
           accept="video/*,.mp4,.mov,.m4v,.webm,.mkv"
-          title="Select a video from Photos or Files"
-          subtitle="Supports MP4, MOV (iPhone Camera), M4V, WebM, and MKV. Metadata is inspected locally with zero uploads."
-          buttonLabel="Pick Video"
+          title="Select a video"
+          subtitle="MP4, MOV (iPhone Camera), M4V, WebM, or MKV. Inspected and processed locally."
+          buttonLabel="Choose Video"
           onFilesSelected={handleSelectFiles}
         />
       )}
 
       {inspecting && (
-        <div className="rounded-3xl border border-white/[0.08] bg-[#131817] p-5 text-center text-xs text-zinc-300">
-          Inspecting container, codecs, resolution, frame rate, and color space…
+        <div className="rounded-2xl border border-white/[0.08] bg-[#141619] p-5 text-center text-[13px] text-[#9ca3af]">
+          Inspecting video streams, codec, frame rate, and color space…
         </div>
       )}
 
       {error && (
         <div
           role="alert"
-          className="flex items-start gap-2.5 rounded-2xl border border-red-400/25 bg-red-500/10 p-3.5 text-xs text-red-200"
+          className="flex items-start gap-2.5 rounded-2xl border border-[#e05252]/30 bg-[#e05252]/10 p-3.5 text-[13px] text-[#f5b4b4]"
         >
-          <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-red-400" />
-          <div className="space-y-1">
-            <p className="font-medium text-red-100">Processing Notice</p>
-            <p className="leading-relaxed text-red-200/90">{error}</p>
-          </div>
+          <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-[#e05252]" />
+          <p className="leading-[1.45]">{error}</p>
         </div>
       )}
 
-      {file && previewUrl && (
-        <section className="rounded-3xl border border-white/[0.08] bg-[#131817] p-4 space-y-3">
-          <div className="flex items-center justify-between gap-2">
-            <div className="flex items-center gap-2 min-w-0">
-              <Film className="h-4 w-4 shrink-0 text-emerald-400" />
-              <p className="truncate text-sm font-medium text-white">{file.name}</p>
-            </div>
+      {/* Selected Video Summary (Hidden while dedicated processing view is active to keep screen focused) */}
+      {file && previewUrl && !processing && !outputItem && (
+        <section className="overflow-hidden rounded-2xl border border-white/[0.08] bg-[#141619]">
+          <div className="flex items-center justify-between gap-3 border-b border-white/[0.07] px-4 py-3">
+            <p className="truncate text-[14px] font-medium text-[#f3f4f6]">{file.name}</p>
             <button
               type="button"
               onClick={handleReset}
-              disabled={processing}
-              className="shrink-0 rounded-xl border border-white/10 px-2.5 py-1 text-[11px] font-medium text-zinc-300 disabled:opacity-50"
+              className="shrink-0 text-[13px] font-medium text-[#2cc289] active:opacity-75"
             >
               Change
             </button>
           </div>
 
-          <video
-            src={previewUrl}
-            controls
-            playsInline
-            className="max-h-64 w-full rounded-2xl bg-black object-contain"
-          />
+          <div className="bg-black">
+            <video
+              src={previewUrl}
+              controls
+              playsInline
+              className="max-h-60 w-full object-contain"
+            />
+          </div>
 
           {metadata && (
-            <div className="grid grid-cols-3 gap-2 text-[11px]">
-              <div className="rounded-2xl bg-white/[0.03] p-2.5">
-                <span className="block text-zinc-500">Resolution</span>
-                <span className="font-semibold text-zinc-100">
+            <div className="grid grid-cols-3 divide-x divide-white/[0.07] border-t border-white/[0.07] text-[12px]">
+              <div className="px-3.5 py-2.5">
+                <span className="block text-[11px] text-[#737b86]">Resolution</span>
+                <span className="font-medium text-[#f3f4f6] tabular-nums">
                   {metadata.width}×{metadata.height}
                 </span>
               </div>
-              <div className="rounded-2xl bg-white/[0.03] p-2.5">
-                <span className="block text-zinc-500">Duration</span>
-                <span className="font-semibold text-zinc-100">
-                  {formatDuration(metadata.durationSec)}
+              <div className="px-3.5 py-2.5">
+                <span className="block text-[11px] text-[#737b86]">Duration</span>
+                <span className="font-medium text-[#f3f4f6] tabular-nums">
+                  {formatDuration(metadata.durationSec)} · {Math.round(metadata.fps)}fps
                 </span>
               </div>
-              <div className="rounded-2xl bg-white/[0.03] p-2.5">
-                <span className="block text-zinc-500">File Size</span>
-                <span className="font-semibold text-zinc-100">{formatBytes(metadata.size)}</span>
-              </div>
-              <div className="rounded-2xl bg-white/[0.03] p-2.5">
-                <span className="block text-zinc-500">Frame Rate</span>
-                <span className="font-semibold text-zinc-100">
-                  {metadata.fps} fps{metadata.fpsIsConstant ? '' : ' (VFR)'}
-                </span>
-              </div>
-              <div className="rounded-2xl bg-white/[0.03] p-2.5">
-                <span className="block text-zinc-500">Video Codec</span>
-                <span className="font-semibold uppercase text-zinc-100">
-                  {metadata.videoCodec ?? 'Unknown'}
-                </span>
-              </div>
-              <div className="rounded-2xl bg-white/[0.03] p-2.5">
-                <span className="block text-zinc-500">Audio</span>
-                <span className="font-semibold uppercase text-zinc-100">
-                  {metadata.hasAudio
-                    ? `${metadata.audioCodec ?? 'Audio'}${metadata.audioChannels ? ` (${metadata.audioChannels}ch)` : ''}`
-                    : 'Silent'}
+              <div className="px-3.5 py-2.5">
+                <span className="block text-[11px] text-[#737b86]">Original Size</span>
+                <span className="font-medium text-[#f3f4f6] tabular-nums">
+                  {formatBytes(metadata.size)}
                 </span>
               </div>
             </div>
           )}
 
+          {metadata && (
+            <div className="flex flex-wrap items-center gap-x-3 gap-y-1 border-t border-white/[0.07] bg-[#101214] px-4 py-2 text-[11px] text-[#737b86]">
+              <span>Video: {(metadata.videoCodec ?? 'Unknown').toUpperCase()}</span>
+              <span>
+                Audio:{' '}
+                {metadata.hasAudio
+                  ? `${(metadata.audioCodec ?? 'Audio').toUpperCase()}${metadata.audioChannels ? ` ${metadata.audioChannels}ch` : ''}`
+                  : 'Silent'}
+              </span>
+              {metadata.bitrateBps ? (
+                <span className="tabular-nums">
+                  {(metadata.bitrateBps / 1_000_000).toFixed(1)} Mbps
+                </span>
+              ) : null}
+            </div>
+          )}
+
           {metadata?.isHdr && (
-            <div className="rounded-2xl border border-amber-400/25 bg-amber-500/10 p-3 space-y-2 text-xs text-amber-100">
+            <div className="border-t border-[#d99b26]/25 bg-[#d99b26]/10 p-3.5 space-y-2 text-[12px] text-[#edd08a]">
               <div className="flex items-start gap-2">
-                <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-amber-300" />
-                <p className="leading-relaxed">
-                  <strong>HDR / Wide-Gamut Video Detected.</strong> Browser re-encoding may not
-                  preserve Dolby Vision / HDR10 metadata. Use <strong>Original Quality</strong> to
-                  remux without touching HDR, or explicitly opt in to SDR conversion below.
+                <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-[#e5b34c]" />
+                <p className="leading-[1.45]">
+                  <strong className="font-medium text-[#f3f4f6]">HDR video detected.</strong>{' '}
+                  Browser re-encoding may convert HDR to SDR. Use{' '}
+                  <strong className="font-medium text-[#f3f4f6]">Original Quality</strong> to keep
+                  HDR untouched, or opt in to SDR conversion below.
                 </p>
               </div>
               {preset !== 'original-quality' && (
-                <label className="flex items-center gap-2.5 pt-1 text-[11px] text-amber-200 cursor-pointer">
+                <label className="flex items-center gap-2.5 pt-1 text-[12px] cursor-pointer">
                   <input
                     type="checkbox"
                     checked={allowHdrToSdr}
                     onChange={(e) => setAllowHdrToSdr(e.target.checked)}
-                    className="h-4 w-4 accent-emerald-500"
+                    className="h-4 w-4 accent-[#159969]"
                   />
-                  <span>Allow explicit SDR conversion during re-encoding</span>
+                  <span>Allow SDR conversion during re-encoding</span>
                 </label>
               )}
             </div>
@@ -350,13 +382,14 @@ export function VideoOptimizer() {
         </section>
       )}
 
+      {/* Preset Selection + Progressive Disclosure Advanced Controls */}
       {file && metadata && !processing && !outputItem && (
         <>
-          <section className="space-y-2.5">
-            <h2 className="px-1 text-xs font-semibold uppercase tracking-wider text-zinc-400">
+          <section className="space-y-2">
+            <h2 className="px-1 text-[12px] font-medium uppercase tracking-[0.06em] text-[#737b86]">
               Quality Preset
             </h2>
-            <div className="grid grid-cols-1 gap-2">
+            <div className="overflow-hidden rounded-2xl border border-white/[0.08] bg-[#141619] divide-y divide-white/[0.07]">
               {PRESET_ORDER.map((id) => {
                 const def = VIDEO_PRESETS[id];
                 const selected = preset === id;
@@ -365,66 +398,94 @@ export function VideoOptimizer() {
                     key={id}
                     type="button"
                     onClick={() => handlePresetChange(id)}
-                    className={`w-full rounded-2xl border p-3.5 text-left transition-colors active:scale-[0.99] ${
-                      selected
-                        ? 'border-emerald-400/50 bg-emerald-500/[0.09]'
-                        : 'border-white/[0.08] bg-[#131817] hover:bg-[#171d1c]'
+                    className={`flex w-full items-start justify-between gap-3 px-4 py-3.5 text-left transition-colors ${
+                      selected ? 'bg-[#159969]/[0.09]' : 'hover:bg-[#181b1f] active:bg-[#1b1e22]'
                     }`}
                   >
-                    <div className="flex items-center justify-between gap-2">
-                      <span className="text-sm font-semibold text-white">{def.label}</span>
-                      {id === 'whatsapp-optimized' && (
-                        <span className="rounded-full bg-emerald-500/20 px-2 py-0.5 text-[10px] font-semibold text-emerald-300">
-                          Recommended
-                        </span>
+                    <div className="min-w-0 space-y-0.5">
+                      <div className="flex items-center gap-2">
+                        <span className="text-[14px] font-medium text-[#f3f4f6]">{def.label}</span>
+                        {id === 'whatsapp-optimized' && (
+                          <span className="rounded-md bg-[#159969]/18 px-1.5 py-0.5 text-[10px] font-medium text-[#2cc289]">
+                            Recommended
+                          </span>
+                        )}
+                      </div>
+                      <p className="text-[12px] text-[#9ca3af]">{def.tagline}</p>
+                      {selected && (
+                        <p className="pt-1 text-[11px] leading-[1.45] text-[#737b86]">
+                          {def.tradeoffNote}
+                        </p>
                       )}
                     </div>
-                    <p className="mt-0.5 text-xs text-zinc-300">{def.tagline}</p>
-                    <p className="mt-1.5 text-[11px] leading-relaxed text-zinc-400">
-                      {def.tradeoffNote}
-                    </p>
+                    <span
+                      className={`mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full border ${
+                        selected
+                          ? 'border-[#159969] bg-[#159969] text-white'
+                          : 'border-white/[0.2] bg-transparent'
+                      }`}
+                    >
+                      {selected && <Check className="h-3 w-3 stroke-[2.75]" />}
+                    </span>
                   </button>
                 );
               })}
             </div>
 
             {preset === 'original-quality' && (
-              <label className="flex items-start gap-2.5 rounded-2xl border border-white/[0.07] bg-[#131817] p-3 text-xs text-zinc-300 cursor-pointer">
+              <label className="flex items-start gap-2.5 rounded-xl border border-white/[0.08] bg-[#141619] px-3.5 py-3 text-[12px] text-[#9ca3af] cursor-pointer">
                 <input
                   type="checkbox"
                   checked={allowOriginalFallback}
                   onChange={(e) => setAllowOriginalFallback(e.target.checked)}
-                  className="mt-0.5 h-4 w-4 accent-emerald-500"
+                  className="mt-0.5 h-4 w-4 accent-[#159969]"
                 />
                 <span>
-                  Allow automatic high-quality re-encoding only if direct stream-copy is incompatible
-                  with the target container (otherwise report incompatibility clearly).
+                  Allow high-quality re-encoding only if direct stream-copy is incompatible with the
+                  container.
                 </span>
               </label>
             )}
           </section>
 
-          <section className="rounded-3xl border border-white/[0.08] bg-[#131817] overflow-hidden">
+          {/* Output Estimate & Route Summary */}
+          {activePlan && (
+            <section className="rounded-2xl border border-white/[0.08] bg-[#141619] px-4 py-3 space-y-1">
+              <div className="flex items-center justify-between text-[13px]">
+                <span className="text-[#9ca3af]">Estimated Output</span>
+                <span className="font-medium text-[#f3f4f6] tabular-nums">
+                  {activePlan.targetWidth}×{activePlan.targetHeight}
+                  {activePlan.estimatedOutputBytes
+                    ? ` · ~${formatBytes(activePlan.estimatedOutputBytes)}`
+                    : ''}
+                </span>
+              </div>
+              <p className="text-[12px] text-[#737b86]">{activePlan.routeSummary}</p>
+            </section>
+          )}
+
+          {/* Progressive Disclosure: Advanced Settings */}
+          <section className="overflow-hidden rounded-2xl border border-white/[0.08] bg-[#141619]">
             <button
               type="button"
               onClick={() => setShowAdvanced((v) => !v)}
-              className="flex w-full items-center justify-between px-4 py-3.5 text-sm font-medium text-white"
+              className="flex min-h-[48px] w-full items-center justify-between px-4 py-3 text-[14px] font-medium text-[#d1d5db] active:bg-white/[0.03]"
             >
               <span className="inline-flex items-center gap-2">
-                <Sliders className="h-4 w-4 text-emerald-400" />
-                Advanced Encoding Settings
+                <SlidersHorizontal className="h-4 w-4 text-[#9ca3af]" />
+                Advanced Settings
               </span>
               {showAdvanced ? (
-                <ChevronUp className="h-4 w-4 text-zinc-400" />
+                <ChevronUp className="h-4 w-4 text-[#737b86]" />
               ) : (
-                <ChevronDown className="h-4 w-4 text-zinc-400" />
+                <ChevronDown className="h-4 w-4 text-[#737b86]" />
               )}
             </button>
 
             {showAdvanced && (
-              <div className="border-t border-white/[0.06] p-4 space-y-4 text-xs">
+              <div className="border-t border-white/[0.07] p-4 space-y-4 text-[13px]">
                 <div className="space-y-1.5">
-                  <label className="block font-medium text-zinc-300">
+                  <label className="block text-[12px] font-medium text-[#9ca3af]">
                     Resolution Cap (never upscales)
                   </label>
                   <select
@@ -434,12 +495,15 @@ export function VideoOptimizer() {
                         e.target.value as 'preset' | 'original' | '2160' | '1080' | '720',
                       )
                     }
-                    className="min-h-[44px] w-full rounded-xl border border-white/10 bg-[#0b0e0d] px-3 text-sm text-white"
+                    className="min-h-[44px] w-full rounded-xl border border-white/[0.1] bg-[#101214] px-3 text-[14px] text-[#f3f4f6]"
                   >
                     <option value="preset">
-                      Preset default ({activePresetDef.maxLongEdge ? `Up to ${activePresetDef.maxLongEdge}px` : 'Original'})
+                      Preset default (
+                      {activePresetDef.maxLongEdge ? `Up to ${activePresetDef.maxLongEdge}px` : 'Original'})
                     </option>
-                    <option value="original">Keep Original ({metadata.width}×{metadata.height})</option>
+                    <option value="original">
+                      Keep Original ({metadata.width}×{metadata.height})
+                    </option>
                     <option value="2160">Up to 4K (2160p)</option>
                     <option value="1080">Up to 1080p</option>
                     <option value="720">Up to 720p</option>
@@ -447,13 +511,13 @@ export function VideoOptimizer() {
                 </div>
 
                 <div className="space-y-1.5">
-                  <label className="block font-medium text-zinc-300">Frame Rate</label>
+                  <label className="block text-[12px] font-medium text-[#9ca3af]">Frame Rate</label>
                   <select
                     value={fpsMode}
                     onChange={(e) =>
                       setFpsMode(e.target.value as 'original' | '60' | '30' | '24')
                     }
-                    className="min-h-[44px] w-full rounded-xl border border-white/10 bg-[#0b0e0d] px-3 text-sm text-white"
+                    className="min-h-[44px] w-full rounded-xl border border-white/[0.1] bg-[#101214] px-3 text-[14px] text-[#f3f4f6]"
                   >
                     <option value="original">Preserve Original ({metadata.fps} fps)</option>
                     <option value="60">60 fps</option>
@@ -464,22 +528,24 @@ export function VideoOptimizer() {
 
                 <div className="space-y-2">
                   <div className="flex items-center justify-between">
-                    <span className="font-medium text-zinc-300">Video Bitrate Target</span>
+                    <span className="text-[12px] font-medium text-[#9ca3af]">Video Bitrate</span>
                     <button
                       type="button"
                       onClick={() =>
                         setCustomBitrateMode((m) => (m === 'auto' ? 'custom' : 'auto'))
                       }
-                      className="text-[11px] font-medium text-emerald-400"
+                      className="text-[12px] font-medium text-[#2cc289]"
                     >
-                      {customBitrateMode === 'auto' ? 'Switch to Custom' : 'Use Auto'}
+                      {customBitrateMode === 'auto' ? 'Set Custom' : 'Use Auto'}
                     </button>
                   </div>
                   {customBitrateMode === 'custom' ? (
                     <div className="space-y-1">
-                      <div className="flex justify-between text-[11px] text-zinc-400">
-                        <span>Target Bitrate</span>
-                        <span className="font-mono text-emerald-300">{customBitrateMbps} Mbps</span>
+                      <div className="flex justify-between text-[12px] text-[#9ca3af]">
+                        <span>Target</span>
+                        <span className="font-medium text-[#f3f4f6] tabular-nums">
+                          {customBitrateMbps} Mbps
+                        </span>
                       </div>
                       <input
                         type="range"
@@ -492,34 +558,34 @@ export function VideoOptimizer() {
                       />
                     </div>
                   ) : (
-                    <p className="text-[11px] text-zinc-400">
-                      Automatically scaled to your video resolution and frame rate.
+                    <p className="text-[12px] text-[#737b86]">
+                      Scaled automatically to target resolution and frame rate.
                     </p>
                   )}
                 </div>
 
                 <div className="grid grid-cols-2 gap-3">
                   <div className="space-y-1.5">
-                    <label className="block font-medium text-zinc-300">Output Format</label>
+                    <label className="block text-[12px] font-medium text-[#9ca3af]">Format</label>
                     <select
                       value={outputFormat}
                       onChange={(e) => setOutputFormat(e.target.value as VideoOutputFormat)}
-                      className="min-h-[44px] w-full rounded-xl border border-white/10 bg-[#0b0e0d] px-3 text-sm text-white"
+                      className="min-h-[44px] w-full rounded-xl border border-white/[0.1] bg-[#101214] px-3 text-[14px] text-[#f3f4f6]"
                     >
-                      <option value="mp4">MP4 (Recommended)</option>
-                      <option value="mov">MOV (QuickTime)</option>
+                      <option value="mp4">MP4</option>
+                      <option value="mov">MOV</option>
                       <option value="webm">WebM</option>
                     </select>
                   </div>
 
                   <div className="space-y-1.5">
-                    <label className="block font-medium text-zinc-300">Encoding Quality</label>
+                    <label className="block text-[12px] font-medium text-[#9ca3af]">Quality</label>
                     <select
                       value={encodingQuality}
                       onChange={(e) =>
                         setEncodingQuality(e.target.value as EncodingQualityLevel)
                       }
-                      className="min-h-[44px] w-full rounded-xl border border-white/10 bg-[#0b0e0d] px-3 text-sm text-white"
+                      className="min-h-[44px] w-full rounded-xl border border-white/[0.1] bg-[#101214] px-3 text-[14px] text-[#f3f4f6]"
                     >
                       <option value="high">High</option>
                       <option value="balanced">Balanced</option>
@@ -529,32 +595,32 @@ export function VideoOptimizer() {
                 </div>
 
                 {metadata.hasAudio && (
-                  <button
-                    type="button"
-                    onClick={() => setPreserveAudio((v) => !v)}
-                    className="flex min-h-[44px] w-full items-center justify-between rounded-xl border border-white/10 bg-[#0b0e0d] px-3.5 text-xs font-medium text-zinc-200"
-                  >
-                    <span className="inline-flex items-center gap-2">
-                      {preserveAudio ? (
-                        <Volume2 className="h-4 w-4 text-emerald-400" />
-                      ) : (
-                        <VolumeX className="h-4 w-4 text-zinc-500" />
-                      )}
-                      Preserve Audio Track
-                    </span>
-                    <span className={preserveAudio ? 'text-emerald-400' : 'text-zinc-500'}>
-                      {preserveAudio ? 'On' : 'Muted'}
-                    </span>
-                  </button>
+                  <div className="flex items-center justify-between border-t border-white/[0.07] pt-3">
+                    <div>
+                      <span className="block text-[13px] font-medium text-[#f3f4f6]">
+                        Preserve Audio
+                      </span>
+                      <span className="text-[11px] text-[#737b86]">
+                        Stream-copied without re-encoding when compatible
+                      </span>
+                    </div>
+                    <button
+                      type="button"
+                      role="switch"
+                      aria-checked={preserveAudio}
+                      onClick={() => setPreserveAudio((v) => !v)}
+                      className={`relative inline-flex h-7 w-12 shrink-0 items-center rounded-full transition-colors ${
+                        preserveAudio ? 'bg-[#159969]' : 'bg-[#2a2e35]'
+                      }`}
+                    >
+                      <span
+                        className={`inline-block h-5 w-5 transform rounded-full bg-white transition-transform ${
+                          preserveAudio ? 'translate-x-6' : 'translate-x-1'
+                        }`}
+                      />
+                    </button>
+                  </div>
                 )}
-
-                <p className="flex items-start gap-2 rounded-xl bg-white/[0.03] p-2.5 text-[11px] text-zinc-400">
-                  <Info className="mt-0.5 h-3.5 w-3.5 shrink-0" />
-                  <span>
-                    StatusPro never silently lowers your resolution or drops audio. Any fallback
-                    engine used will be shown clearly in the export summary.
-                  </span>
-                </p>
               </div>
             )}
           </section>
@@ -562,20 +628,33 @@ export function VideoOptimizer() {
           <button
             type="button"
             onClick={handleStartOptimize}
-            className="flex min-h-[52px] w-full items-center justify-center gap-2 rounded-2xl bg-emerald-500 px-5 py-3.5 text-sm font-semibold text-zinc-950 transition-transform hover:bg-emerald-400 active:scale-[0.98]"
+            className="flex min-h-[50px] w-full items-center justify-center rounded-xl bg-[#159969] px-5 text-[15px] font-medium text-white transition-colors hover:bg-[#18ad77] active:bg-[#12855b]"
           >
-            <Sparkles className="h-4 w-4" />
-            Optimize Video ({activePresetDef.label})
+            {activePlan?.preferStreamCopy
+              ? `Remux Video (${activePresetDef.label})`
+              : `Optimize Video (${activePresetDef.label})`}
           </button>
         </>
       )}
 
-      {processing && (
+      {/* Focused, Reassuring Processing View */}
+      {processing && file && metadata && (
         <ProgressPanel
           progress={progress}
           stage={stage}
           engineLabel={engineLabel}
-          detail="Keep StatusPro open on screen while iOS processes your video locally."
+          summary={{
+            filename: file.name,
+            resolution: `${metadata.width}×${metadata.height}`,
+            targetResolution: activePlan
+              ? `${activePlan.targetWidth}×${activePlan.targetHeight}`
+              : undefined,
+            durationSec: metadata.durationSec,
+            originalSize: metadata.size,
+            presetLabel: activePresetDef.label,
+            estimatedOutputBytes: activePlan?.estimatedOutputBytes ?? null,
+          }}
+          detail="Keep StatusPro open on screen while your device finishes processing."
           onCancel={handleCancel}
           cancelling={cancelling}
         />
@@ -584,7 +663,7 @@ export function VideoOptimizer() {
       {outputItem && (
         <ExportActionsCard
           outputs={[outputItem]}
-          title="Optimized Video Ready"
+          title="Video Ready"
           onReset={handleReset}
         />
       )}

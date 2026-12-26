@@ -7,123 +7,134 @@ import {
   SlidersHorizontal,
   Layers,
   ChevronRight,
-  Lock,
-  Cpu,
-  WifiOff,
 } from 'lucide-react';
 import { IosInstallGuide } from '@/components/IosInstallGuide';
+import { AbandonedJobNotice } from '@/components/AbandonedJobNotice';
 
-const TOOLS = [
+const PRIMARY_TOOLS = [
   {
     href: '/tools/video',
     title: 'Video Optimizer',
-    description:
-      'Maximize WhatsApp Status video clarity with native hardware WebCodecs or stream-copy remuxing.',
-    badge: 'Primary',
+    description: 'Prepare sharp MP4 video for WhatsApp Status or remux original quality.',
     icon: Film,
+    featured: true,
   },
   {
     href: '/tools/photo',
     title: 'Photo Optimizer',
-    description:
-      'High-detail JPEG/WebP optimization, EXIF orientation preservation, transparency safety, and batch mode.',
-    badge: 'Canvas',
+    description: 'Optimize JPEG, PNG, WebP, or HEIC photos with EXIF and alpha safety.',
     icon: ImageIcon,
+    featured: false,
   },
   {
     href: '/tools/splitter',
     title: 'Video Splitter',
-    description:
-      'Split long videos into sequential Status clips with keyframe-copy or frame-accurate re-encoding.',
-    badge: '30s / Custom',
+    description: 'Split long clips into 30s or 60s sequential Status parts.',
     icon: Scissors,
+    featured: false,
   },
   {
     href: '/tools/editor',
     title: 'Video Editor',
-    description:
-      'Trim, crop, rotate, and frame to 9:16, 1:1, or 16:9 with WYSIWYG composition preview.',
-    badge: '9:16 • 1:1 • 16:9',
+    description: 'Trim, crop, rotate, and frame to 9:16, 1:1, or 16:9.',
     icon: SlidersHorizontal,
-  },
-  {
-    href: '/tools/batch',
-    title: 'Batch Processing',
-    description:
-      'Queue multiple photos and videos with memory-safe local processing and multi-file export.',
-    badge: 'Queue',
-    icon: Layers,
+    featured: false,
   },
 ] as const;
 
 export default function HomePage() {
   return (
-    <div className="space-y-5">
-      <section className="rounded-3xl border border-white/[0.08] bg-gradient-to-b from-[#141c1a] to-[#0f1312] p-5">
-        <div className="inline-flex items-center gap-1.5 rounded-full bg-emerald-500/12 px-2.5 py-1 text-[11px] font-medium text-emerald-300 ring-1 ring-emerald-400/20">
-          Private • Offline-Ready • iPhone-First
-        </div>
-        <h1 className="mt-3 text-2xl font-semibold tracking-tight text-white">
-          Crisp WhatsApp Status media, processed on your iPhone.
+    <div className="space-y-6">
+      <header className="space-y-1.5 pt-1">
+        <h1 className="text-[22px] font-semibold tracking-[-0.02em] leading-[1.2] text-[#f3f4f6]">
+          Prepare media for WhatsApp Status
         </h1>
-        <p className="mt-2 text-xs leading-relaxed text-zinc-400">
-          Prepare high-clarity videos and photos locally using browser-native WebCodecs, Mediabunny,
-          and lazy-loaded FFmpeg.wasm fallback. Zero cloud uploads, zero accounts.
+        <p className="text-[14px] leading-[1.45] text-[#9ca3af]">
+          Optimize, split, and frame videos and photos locally on your device.
         </p>
+      </header>
 
-        <div className="mt-4 grid grid-cols-3 gap-2">
-          <div className="rounded-2xl bg-white/[0.03] p-2.5 border border-white/[0.06]">
-            <Lock className="h-4 w-4 text-emerald-400" />
-            <p className="mt-1.5 text-[11px] font-medium text-zinc-200">Zero Uploads</p>
-            <p className="text-[10px] text-zinc-500">100% on-device</p>
-          </div>
-          <div className="rounded-2xl bg-white/[0.03] p-2.5 border border-white/[0.06]">
-            <Cpu className="h-4 w-4 text-emerald-400" />
-            <p className="mt-1.5 text-[11px] font-medium text-zinc-200">Hybrid Engine</p>
-            <p className="text-[10px] text-zinc-500">WebCodecs + WASM</p>
-          </div>
-          <div className="rounded-2xl bg-white/[0.03] p-2.5 border border-white/[0.06]">
-            <WifiOff className="h-4 w-4 text-emerald-400" />
-            <p className="mt-1.5 text-[11px] font-medium text-zinc-200">Works Offline</p>
-            <p className="text-[10px] text-zinc-500">After first cache</p>
-          </div>
-        </div>
-      </section>
+      <AbandonedJobNotice />
 
-      <section aria-label="StatusPro Tools" className="space-y-2.5">
-        <div className="flex items-center justify-between px-1">
-          <h2 className="text-xs font-semibold uppercase tracking-wider text-zinc-400">
-            Media Tools
-          </h2>
-          <span className="text-[11px] text-zinc-500">Lazy-loaded engines</span>
-        </div>
+      {/* Core WhatsApp Status Workflows */}
+      <section aria-label="Core Tools" className="space-y-3">
+        {/* Featured Primary Action: Video Optimizer */}
+        {(() => {
+          const primary = PRIMARY_TOOLS[0];
+          const Icon = primary.icon;
+          return (
+            <Link
+              href={primary.href}
+              className="group flex items-center gap-3.5 rounded-2xl border border-[#159969]/35 bg-[#141619] p-4 transition-colors hover:border-[#2cc289]/50 hover:bg-[#181b1f] active:bg-[#1b1e22]"
+            >
+              <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-[#159969] text-white">
+                <Icon className="h-5 w-5 stroke-[1.9]" />
+              </span>
+              <div className="min-w-0 flex-1">
+                <h2 className="text-[15px] font-semibold tracking-[-0.01em] text-[#f3f4f6]">
+                  {primary.title}
+                </h2>
+                <p className="mt-0.5 text-[13px] leading-[1.4] text-[#9ca3af]">
+                  {primary.description}
+                </p>
+              </div>
+              <ChevronRight className="h-4 w-4 shrink-0 text-[#737b86] transition-transform group-hover:translate-x-0.5 group-hover:text-[#f3f4f6]" />
+            </Link>
+          );
+        })()}
 
-        <div className="space-y-2.5">
-          {TOOLS.map(({ href, title, description, badge, icon: Icon }) => (
+        {/* Grouped inset list for Photo, Splitter, Editor */}
+        <div className="overflow-hidden rounded-2xl border border-white/[0.08] bg-[#141619] divide-y divide-white/[0.07]">
+          {PRIMARY_TOOLS.slice(1).map(({ href, title, description, icon: Icon }) => (
             <Link
               key={href}
               href={href}
-              className="group flex items-center gap-3.5 rounded-3xl border border-white/[0.08] bg-[#131817] p-4 transition-colors hover:border-emerald-500/30 hover:bg-[#171f1d] active:scale-[0.99]"
+              className="group flex min-h-[72px] items-center gap-3.5 px-4 py-3.5 transition-colors hover:bg-[#181b1f] active:bg-[#1b1e22]"
             >
-              <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-emerald-500/12 text-emerald-400 ring-1 ring-emerald-400/20">
-                <Icon className="h-5 w-5" />
+              <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#1b1e22] text-[#2cc289] border border-white/[0.06]">
+                <Icon className="h-[18px] w-[18px] stroke-[1.85]" />
               </span>
               <div className="min-w-0 flex-1">
-                <div className="flex items-center gap-2">
-                  <h3 className="text-[15px] font-semibold text-white">{title}</h3>
-                  <span className="rounded-full bg-white/[0.06] px-2 py-0.5 text-[10px] font-medium text-zinc-300">
-                    {badge}
-                  </span>
-                </div>
-                <p className="mt-0.5 text-xs leading-relaxed text-zinc-400">{description}</p>
+                <h2 className="text-[15px] font-medium tracking-[-0.01em] text-[#f3f4f6]">
+                  {title}
+                </h2>
+                <p className="mt-0.5 text-[13px] leading-[1.35] text-[#9ca3af]">{description}</p>
               </div>
-              <ChevronRight className="h-4 w-4 shrink-0 text-zinc-500 transition-transform group-hover:translate-x-0.5 group-hover:text-emerald-400" />
+              <ChevronRight className="h-4 w-4 shrink-0 text-[#737b86] transition-transform group-hover:translate-x-0.5 group-hover:text-[#d1d5db]" />
             </Link>
           ))}
         </div>
       </section>
 
+      {/* Secondary Workflow */}
+      <section aria-label="Batch Workflow" className="space-y-2">
+        <h2 className="px-1 text-[12px] font-medium uppercase tracking-[0.06em] text-[#737b86]">
+          Batch Queue
+        </h2>
+        <Link
+          href="/tools/batch"
+          className="group flex min-h-[64px] items-center gap-3.5 rounded-2xl border border-white/[0.08] bg-[#141619] px-4 py-3.5 transition-colors hover:bg-[#181b1f] active:bg-[#1b1e22]"
+        >
+          <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#1b1e22] text-[#9ca3af] border border-white/[0.06]">
+            <Layers className="h-[18px] w-[18px] stroke-[1.85]" />
+          </span>
+          <div className="min-w-0 flex-1">
+            <h3 className="text-[15px] font-medium tracking-[-0.01em] text-[#f3f4f6]">
+              Batch Processing
+            </h3>
+            <p className="mt-0.5 text-[13px] leading-[1.35] text-[#9ca3af]">
+              Optimize multiple photos and videos sequentially.
+            </p>
+          </div>
+          <ChevronRight className="h-4 w-4 shrink-0 text-[#737b86] transition-transform group-hover:translate-x-0.5 group-hover:text-[#d1d5db]" />
+        </Link>
+      </section>
+
       <IosInstallGuide />
+
+      <p className="px-1 text-center text-[12px] text-[#737b86]">
+        100% on-device processing · Works offline · No accounts or uploads
+      </p>
     </div>
   );
 }

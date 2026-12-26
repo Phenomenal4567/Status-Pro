@@ -4,12 +4,12 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
 import {
   ArrowLeft,
-  Scissors,
   AlertTriangle,
   Play,
-  Volume2,
-  VolumeX,
-  Info,
+  Check,
+  ChevronDown,
+  ChevronUp,
+  SlidersHorizontal,
 } from 'lucide-react';
 import { MediaDropzone } from '@/components/MediaDropzone';
 import { ProgressPanel } from '@/components/ProgressPanel';
@@ -35,6 +35,7 @@ export function VideoSplitter() {
   const [preserveAudio, setPreserveAudio] = useState(true);
   const [outputFormat, setOutputFormat] = useState<VideoOutputFormat>('mp4');
   const [allowHdrToSdr, setAllowHdrToSdr] = useState(false);
+  const [showAdvanced, setShowAdvanced] = useState(false);
 
   const [processing, setProcessing] = useState(false);
   const [cancelling, setCancelling] = useState(false);
@@ -110,7 +111,7 @@ export function VideoSplitter() {
     setProcessing(true);
     setCancelling(false);
     setProgress(0.02);
-    setStage(`Preparing ${segments.length} segments…`);
+    setStage(`Preparing ${segments.length} parts…`);
     setEngineLabel('Detecting capabilities');
 
     const controller = new AbortController();
@@ -151,8 +152,8 @@ export function VideoSplitter() {
           engineUsed: r.engineUsed,
           presetOrMode:
             splitMode === 'keyframe-copy'
-              ? `Split ${segmentDuration}s (Keyframe Copy)`
-              : `Split ${segmentDuration}s (Exact Re-encode)`,
+              ? `Split ${segmentDuration}s (Stream Copy)`
+              : `Split ${segmentDuration}s (Exact Cuts)`,
           notes: noteText,
           blob: r.blob,
         }).catch(() => {});
@@ -190,20 +191,20 @@ export function VideoSplitter() {
   };
 
   return (
-    <div className="space-y-4">
+    <div className="space-y-5">
       <div className="flex items-center gap-3">
         <Link
           href="/"
-          className="flex h-10 w-10 items-center justify-center rounded-2xl border border-white/[0.08] bg-[#131817] text-zinc-200 active:scale-95"
+          className="flex h-9 w-9 items-center justify-center rounded-xl border border-white/[0.09] bg-[#141619] text-[#d1d5db] transition-colors active:bg-[#1b1e22]"
           aria-label="Back to Home"
         >
           <ArrowLeft className="h-4 w-4" />
         </Link>
         <div>
-          <h1 className="text-lg font-semibold tracking-tight text-white">Video Splitter</h1>
-          <p className="text-xs text-zinc-400">
-            Split long videos into sequential WhatsApp Status parts
-          </p>
+          <h1 className="text-[18px] font-semibold tracking-[-0.015em] text-[#f3f4f6]">
+            Video Splitter
+          </h1>
+          <p className="text-[13px] text-[#9ca3af]">Split long clips into sequential Status parts</p>
         </div>
       </div>
 
@@ -211,72 +212,75 @@ export function VideoSplitter() {
         <MediaDropzone
           accept="video/*,.mp4,.mov,.m4v,.webm,.mkv"
           title="Select a video to split"
-          subtitle="Automatically calculates sequential Status segments (e.g., 30s or 60s) with synchronized audio."
-          buttonLabel="Pick Video"
+          subtitle="Automatically divides long videos into 15s, 30s, 60s, or custom-length Status segments."
+          buttonLabel="Choose Video"
           onFilesSelected={handleSelectFiles}
         />
       )}
 
       {inspecting && (
-        <div className="rounded-2xl border border-white/[0.08] bg-[#131817] p-4 text-center text-xs text-zinc-300">
-          Inspecting video duration and tracks…
+        <div className="rounded-2xl border border-white/[0.08] bg-[#141619] p-4 text-center text-[13px] text-[#9ca3af]">
+          Inspecting duration and tracks…
         </div>
       )}
 
       {error && (
         <div
           role="alert"
-          className="flex items-start gap-2.5 rounded-2xl border border-red-400/25 bg-red-500/10 p-3.5 text-xs text-red-200"
+          className="flex items-start gap-2.5 rounded-2xl border border-[#e05252]/30 bg-[#e05252]/10 p-3.5 text-[13px] text-[#f5b4b4]"
         >
-          <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-red-400" />
-          <p className="leading-relaxed">{error}</p>
+          <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-[#e05252]" />
+          <p className="leading-[1.45]">{error}</p>
         </div>
       )}
 
-      {file && previewUrl && (
-        <section className="rounded-3xl border border-white/[0.08] bg-[#131817] p-4 space-y-3">
-          <div className="flex items-center justify-between gap-2">
-            <p className="truncate text-sm font-medium text-white">{file.name}</p>
+      {file && previewUrl && !processing && outputs.length === 0 && (
+        <section className="overflow-hidden rounded-2xl border border-white/[0.08] bg-[#141619]">
+          <div className="flex items-center justify-between gap-3 border-b border-white/[0.07] px-4 py-3">
+            <p className="truncate text-[14px] font-medium text-[#f3f4f6]">{file.name}</p>
             <button
               type="button"
-              disabled={processing}
               onClick={handleReset}
-              className="rounded-xl border border-white/10 px-2.5 py-1 text-[11px] font-medium text-zinc-300"
+              className="shrink-0 text-[13px] font-medium text-[#2cc289]"
             >
               Change
             </button>
           </div>
-          <video
-            ref={videoRef}
-            src={previewUrl}
-            controls
-            playsInline
-            className="max-h-60 w-full rounded-2xl bg-black object-contain"
-          />
+          <div className="bg-black">
+            <video
+              ref={videoRef}
+              src={previewUrl}
+              controls
+              playsInline
+              className="max-h-56 w-full object-contain"
+            />
+          </div>
           {metadata && (
-            <p className="text-xs text-zinc-400">
-              {metadata.width}×{metadata.height} • {formatDuration(metadata.durationSec)} •{' '}
-              {formatBytes(metadata.size)} • {metadata.hasAudio ? 'Audio detected' : 'Silent'}
-            </p>
+            <div className="border-t border-white/[0.07] bg-[#101214] px-4 py-2 text-[12px] text-[#9ca3af] tabular-nums">
+              {metadata.width}×{metadata.height} · {formatDuration(metadata.durationSec)} ·{' '}
+              {formatBytes(metadata.size)} · {metadata.hasAudio ? 'Audio' : 'Silent'}
+            </div>
           )}
         </section>
       )}
 
       {file && metadata && !processing && outputs.length === 0 && (
         <>
-          <section className="rounded-3xl border border-white/[0.08] bg-[#131817] p-4 space-y-4 text-xs">
+          <section className="rounded-2xl border border-white/[0.08] bg-[#141619] p-4 space-y-4">
             <div className="space-y-2">
-              <label className="block font-medium text-zinc-200">Segment Duration (seconds)</label>
+              <label className="block text-[12px] font-medium text-[#9ca3af]">
+                Part Length (seconds)
+              </label>
               <div className="grid grid-cols-4 gap-2">
                 {SEGMENT_PRESETS.map((sec) => (
                   <button
                     key={sec}
                     type="button"
                     onClick={() => setSegmentDuration(sec)}
-                    className={`min-h-[42px] rounded-xl border font-semibold ${
+                    className={`min-h-[42px] rounded-xl border text-[13px] font-medium tabular-nums transition-colors ${
                       segmentDuration === sec
-                        ? 'border-emerald-400/50 bg-emerald-500/15 text-emerald-300'
-                        : 'border-white/[0.08] bg-[#0b0e0d] text-zinc-300'
+                        ? 'border-[#159969] bg-[#159969]/15 text-[#f3f4f6]'
+                        : 'border-white/[0.09] bg-[#101214] text-[#9ca3af]'
                     }`}
                   >
                     {sec}s
@@ -289,185 +293,221 @@ export function VideoSplitter() {
                   value={segmentDuration}
                   onChange={(e) => setSegmentDuration(Math.max(2, Number(e.target.value) || 30))}
                   aria-label="Custom segment duration in seconds"
-                  className="min-h-[42px] rounded-xl border border-white/12 bg-[#0b0e0d] px-2.5 text-center font-mono text-white"
-                />
-              </div>
-            </div>
-
-            <div className="grid grid-cols-2 gap-3">
-              <div className="space-y-1.5">
-                <div className="flex justify-between">
-                  <label className="font-medium text-zinc-300">Start Time</label>
-                  <span className="font-mono text-emerald-300">{rangeStart.toFixed(1)}s</span>
-                </div>
-                <input
-                  type="range"
-                  min={0}
-                  max={Math.max(0.5, rangeEnd - 0.5)}
-                  step={0.1}
-                  value={rangeStart}
-                  onChange={(e) => setRangeStart(Number(e.target.value))}
-                  className="w-full"
-                />
-              </div>
-
-              <div className="space-y-1.5">
-                <div className="flex justify-between">
-                  <label className="font-medium text-zinc-300">End Time</label>
-                  <span className="font-mono text-emerald-300">{rangeEnd.toFixed(1)}s</span>
-                </div>
-                <input
-                  type="range"
-                  min={Math.min(metadata.durationSec, rangeStart + 0.5)}
-                  max={metadata.durationSec}
-                  step={0.1}
-                  value={rangeEnd}
-                  onChange={(e) => setRangeEnd(Number(e.target.value))}
-                  className="w-full"
+                  className="min-h-[42px] rounded-xl border border-white/[0.11] bg-[#101214] px-2.5 text-center text-[13px] font-medium text-[#f3f4f6] tabular-nums"
                 />
               </div>
             </div>
 
             <div className="space-y-2">
-              <label className="block font-medium text-zinc-200">Cutting Method</label>
-              <div className="grid grid-cols-1 gap-2">
-                <button
-                  type="button"
-                  onClick={() => setSplitMode('exact-reencode')}
-                  className={`rounded-2xl border p-3 text-left ${
-                    splitMode === 'exact-reencode'
-                      ? 'border-emerald-400/50 bg-emerald-500/10'
-                      : 'border-white/[0.08] bg-[#0b0e0d]'
-                  }`}
-                >
-                  <p className="font-semibold text-white">Exact Cuts (Re-Encode)</p>
-                  <p className="mt-0.5 text-[11px] text-zinc-400">
-                    Frame-accurate start &amp; end boundaries with synchronized audio. Uses
-                    high-bitrate re-encoding (not lossless stream-copy).
-                  </p>
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setSplitMode('keyframe-copy')}
-                  className={`rounded-2xl border p-3 text-left ${
-                    splitMode === 'keyframe-copy'
-                      ? 'border-emerald-400/50 bg-emerald-500/10'
-                      : 'border-white/[0.08] bg-[#0b0e0d]'
-                  }`}
-                >
-                  <p className="font-semibold text-white">Stream Copy (Keyframe-Aligned)</p>
-                  <p className="mt-0.5 text-[11px] text-zinc-400">
-                    Copies original packets without re-encoding for zero quality loss. Cuts align to
-                    the nearest keyframes, so clip lengths may differ slightly from requested
-                    timestamps.
-                  </p>
-                </button>
+              <label className="block text-[12px] font-medium text-[#9ca3af]">Cutting Method</label>
+              <div className="overflow-hidden rounded-xl border border-white/[0.08] bg-[#101214] divide-y divide-white/[0.07]">
+                {(
+                  [
+                    {
+                      id: 'exact-reencode',
+                      title: 'Exact Cuts (Re-Encode)',
+                      desc: 'Frame-accurate boundaries with synced audio via high-bitrate encoding.',
+                    },
+                    {
+                      id: 'keyframe-copy',
+                      title: 'Stream Copy (Fastest)',
+                      desc: 'Zero re-encoding loss; cuts snap to nearest keyframes.',
+                    },
+                  ] as const
+                ).map((opt) => {
+                  const selected = splitMode === opt.id;
+                  return (
+                    <button
+                      key={opt.id}
+                      type="button"
+                      onClick={() => setSplitMode(opt.id)}
+                      className={`flex w-full items-start justify-between gap-3 px-3.5 py-3 text-left transition-colors ${
+                        selected ? 'bg-[#159969]/[0.09]' : ''
+                      }`}
+                    >
+                      <div className="space-y-0.5">
+                        <p className="text-[13px] font-medium text-[#f3f4f6]">{opt.title}</p>
+                        <p className="text-[12px] leading-[1.4] text-[#9ca3af]">{opt.desc}</p>
+                      </div>
+                      <span
+                        className={`mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full border ${
+                          selected
+                            ? 'border-[#159969] bg-[#159969] text-white'
+                            : 'border-white/[0.2]'
+                        }`}
+                      >
+                        {selected && <Check className="h-3 w-3 stroke-[2.75]" />}
+                      </span>
+                    </button>
+                  );
+                })}
               </div>
             </div>
 
             {metadata.isHdr && splitMode === 'exact-reencode' && (
-              <label className="flex items-start gap-2.5 rounded-2xl border border-amber-400/25 bg-amber-500/10 p-3 text-[11px] text-amber-100 cursor-pointer">
+              <label className="flex items-start gap-2.5 rounded-xl border border-[#d99b26]/30 bg-[#d99b26]/10 p-3 text-[12px] text-[#edd08a] cursor-pointer">
                 <input
                   type="checkbox"
                   checked={allowHdrToSdr}
                   onChange={(e) => setAllowHdrToSdr(e.target.checked)}
-                  className="mt-0.5 h-4 w-4 accent-emerald-500"
+                  className="mt-0.5 h-4 w-4 accent-[#159969]"
                 />
                 <span>
-                  HDR video detected. Switch to <strong>Stream Copy</strong> to preserve HDR
-                  untouched, or check this box to allow SDR conversion during exact re-encode cuts.
+                  HDR detected. Use <strong>Stream Copy</strong> to keep HDR untouched, or check
+                  to allow SDR conversion during exact cuts.
                 </span>
               </label>
             )}
-
-            <div className="grid grid-cols-2 gap-3">
-              <select
-                value={outputFormat}
-                onChange={(e) => setOutputFormat(e.target.value as VideoOutputFormat)}
-                aria-label="Output format"
-                className="min-h-[44px] rounded-xl border border-white/10 bg-[#0b0e0d] px-3 text-xs text-white"
-              >
-                <option value="mp4">MP4 Output</option>
-                <option value="mov">MOV Output</option>
-              </select>
-
-              {metadata.hasAudio && (
-                <button
-                  type="button"
-                  onClick={() => setPreserveAudio((v) => !v)}
-                  className="flex min-h-[44px] items-center justify-center gap-2 rounded-xl border border-white/10 bg-[#0b0e0d] px-3 text-xs font-medium text-zinc-200"
-                >
-                  {preserveAudio ? (
-                    <Volume2 className="h-4 w-4 text-emerald-400" />
-                  ) : (
-                    <VolumeX className="h-4 w-4 text-zinc-500" />
-                  )}
-                  {preserveAudio ? 'Audio On' : 'Muted'}
-                </button>
-              )}
-            </div>
           </section>
 
-          {/* Planned Segments Preview */}
-          <section className="rounded-3xl border border-white/[0.08] bg-[#131817] p-4 space-y-2.5">
-            <div className="flex items-center justify-between text-xs">
-              <span className="font-semibold text-white">
-                Planned Segments ({segments.length})
+          {/* Progressive Disclosure: Range, Format & Audio */}
+          <section className="overflow-hidden rounded-2xl border border-white/[0.08] bg-[#141619]">
+            <button
+              type="button"
+              onClick={() => setShowAdvanced((v) => !v)}
+              className="flex min-h-[48px] w-full items-center justify-between px-4 py-3 text-[14px] font-medium text-[#d1d5db]"
+            >
+              <span className="inline-flex items-center gap-2">
+                <SlidersHorizontal className="h-4 w-4 text-[#9ca3af]" />
+                Range &amp; Output Options
               </span>
-              <span className="text-zinc-400">Tap a part to preview</span>
+              {showAdvanced ? (
+                <ChevronUp className="h-4 w-4 text-[#737b86]" />
+              ) : (
+                <ChevronDown className="h-4 w-4 text-[#737b86]" />
+              )}
+            </button>
+
+            {showAdvanced && (
+              <div className="border-t border-white/[0.07] p-4 space-y-4 text-[13px]">
+                <div className="grid grid-cols-2 gap-3">
+                  <div className="space-y-1">
+                    <div className="flex justify-between text-[12px]">
+                      <span className="text-[#9ca3af]">Start</span>
+                      <span className="font-medium text-[#f3f4f6] tabular-nums">
+                        {rangeStart.toFixed(1)}s
+                      </span>
+                    </div>
+                    <input
+                      type="range"
+                      min={0}
+                      max={Math.max(0.5, rangeEnd - 0.5)}
+                      step={0.1}
+                      value={rangeStart}
+                      onChange={(e) => setRangeStart(Number(e.target.value))}
+                      className="w-full"
+                    />
+                  </div>
+                  <div className="space-y-1">
+                    <div className="flex justify-between text-[12px]">
+                      <span className="text-[#9ca3af]">End</span>
+                      <span className="font-medium text-[#f3f4f6] tabular-nums">
+                        {rangeEnd.toFixed(1)}s
+                      </span>
+                    </div>
+                    <input
+                      type="range"
+                      min={Math.min(metadata.durationSec, rangeStart + 0.5)}
+                      max={metadata.durationSec}
+                      step={0.1}
+                      value={rangeEnd}
+                      onChange={(e) => setRangeEnd(Number(e.target.value))}
+                      className="w-full"
+                    />
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-2 gap-3">
+                  <div className="space-y-1.5">
+                    <label className="block text-[12px] font-medium text-[#9ca3af]">Format</label>
+                    <select
+                      value={outputFormat}
+                      onChange={(e) => setOutputFormat(e.target.value as VideoOutputFormat)}
+                      aria-label="Output format"
+                      className="min-h-[44px] w-full rounded-xl border border-white/[0.1] bg-[#101214] px-3 text-[13px] text-[#f3f4f6]"
+                    >
+                      <option value="mp4">MP4</option>
+                      <option value="mov">MOV</option>
+                    </select>
+                  </div>
+
+                  {metadata.hasAudio && (
+                    <div className="space-y-1.5">
+                      <label className="block text-[12px] font-medium text-[#9ca3af]">Audio</label>
+                      <button
+                        type="button"
+                        onClick={() => setPreserveAudio((v) => !v)}
+                        className="flex min-h-[44px] w-full items-center justify-between rounded-xl border border-white/[0.1] bg-[#101214] px-3 text-[13px] text-[#f3f4f6]"
+                      >
+                        <span>{preserveAudio ? 'Preserve' : 'Muted'}</span>
+                        <span
+                          className={`h-2 w-2 rounded-full ${
+                            preserveAudio ? 'bg-[#2cc289]' : 'bg-[#737b86]'
+                          }`}
+                        />
+                      </button>
+                    </div>
+                  )}
+                </div>
+              </div>
+            )}
+          </section>
+
+          {/* Planned Segments */}
+          <section className="overflow-hidden rounded-2xl border border-white/[0.08] bg-[#141619]">
+            <div className="flex items-center justify-between border-b border-white/[0.07] px-4 py-3 text-[13px]">
+              <span className="font-medium text-[#f3f4f6]">
+                Planned Parts ({segments.length})
+              </span>
+              <span className="text-[12px] text-[#737b86]">Tap to preview</span>
             </div>
 
-            <div className="max-h-56 space-y-1.5 overflow-y-auto pr-1">
+            <div className="max-h-56 divide-y divide-white/[0.07] overflow-y-auto">
               {segments.map((seg) => (
                 <button
                   key={seg.index}
                   type="button"
                   onClick={() => handlePreviewSegment(seg.startSec)}
-                  className="flex w-full items-center justify-between gap-2 rounded-2xl border border-white/[0.06] bg-[#0b0e0d] px-3 py-2.5 text-left text-xs active:bg-white/[0.04]"
+                  className="flex w-full items-center justify-between gap-3 px-4 py-2.5 text-left transition-colors hover:bg-[#181b1f] active:bg-[#1b1e22]"
                 >
                   <div className="min-w-0">
-                    <p className="truncate font-medium text-zinc-100">
+                    <p className="truncate text-[13px] font-medium text-[#f3f4f6]">
                       {buildSplitSegmentName(file.name, seg.index, segments.length, outputFormat)}
                     </p>
-                    <p className="text-[11px] text-zinc-400">
+                    <p className="text-[12px] text-[#9ca3af] tabular-nums">
                       {formatDuration(seg.startSec)} – {formatDuration(seg.endSec)} (
                       {seg.durationSec.toFixed(1)}s)
                     </p>
                   </div>
-                  <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-emerald-500/12 text-emerald-400">
-                    <Play className="h-3.5 w-3.5" />
-                  </span>
+                  <Play className="h-3.5 w-3.5 shrink-0 text-[#2cc289]" />
                 </button>
               ))}
             </div>
-
-            {splitMode === 'keyframe-copy' && (
-              <p className="flex items-start gap-1.5 text-[11px] text-zinc-400">
-                <Info className="mt-0.5 h-3.5 w-3.5 shrink-0" />
-                <span>
-                  Actual stream-copy boundaries snap to nearby keyframes so video is never re-encoded.
-                </span>
-              </p>
-            )}
           </section>
 
           <button
             type="button"
             disabled={segments.length === 0}
             onClick={handleSplit}
-            className="flex min-h-[52px] w-full items-center justify-center gap-2 rounded-2xl bg-emerald-500 px-5 py-3.5 text-sm font-semibold text-zinc-950 hover:bg-emerald-400 active:scale-[0.98] disabled:opacity-50"
+            className="flex min-h-[50px] w-full items-center justify-center rounded-xl bg-[#159969] px-5 text-[15px] font-medium text-white transition-colors hover:bg-[#18ad77] active:bg-[#12855b] disabled:opacity-45"
           >
-            <Scissors className="h-4 w-4" />
-            Split into {segments.length} Part{segments.length === 1 ? '' : 's'}
+            {`Split into ${segments.length} ${segments.length === 1 ? 'Part' : 'Parts'}`}
           </button>
         </>
       )}
 
-      {processing && (
+      {processing && file && metadata && (
         <ProgressPanel
           progress={progress}
           stage={stage}
           engineLabel={engineLabel}
+          summary={{
+            filename: file.name,
+            resolution: `${metadata.width}×${metadata.height}`,
+            durationSec: metadata.durationSec,
+            originalSize: metadata.size,
+            presetLabel: `${segments.length} × ${segmentDuration}s`,
+          }}
           onCancel={() => {
             setCancelling(true);
             abortRef.current?.abort();
@@ -479,7 +519,7 @@ export function VideoSplitter() {
       {outputs.length > 0 && (
         <ExportActionsCard
           outputs={outputs}
-          title={`${outputs.length} Split Part${outputs.length === 1 ? '' : 's'} Ready`}
+          title={`${outputs.length} Part${outputs.length === 1 ? '' : 's'} Ready`}
           onReset={handleReset}
         />
       )}

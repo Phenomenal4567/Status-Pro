@@ -6,8 +6,8 @@
   "scope": "/",
   "display": "standalone",
   "orientation": "portrait",
-  "background_color": "#090b0b",
-  "theme_color": "#090b0b",
+  "background_color": "#0b0c0e",
+  "theme_color": "#0b0c0e",
   "categories": ["photo", "video", "utilities"],
   "icons": [
     {

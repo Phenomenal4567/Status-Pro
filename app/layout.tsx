@@ -28,7 +28,7 @@ export const viewport: Viewport = {
   initialScale: 1,
   maximumScale: 5,
   viewportFit: 'cover',
-  themeColor: '#090b0b',
+  themeColor: '#0b0c0e',
 };
 
 export default function RootLayout({
@@ -38,7 +38,7 @@ export default function RootLayout({
 }>) {
   return (
     <html lang="en" className="dark">
-      <body className="bg-[#090b0b] text-[#f4f7f6] antialiased selection:bg-emerald-500/30">
+      <body className="bg-[#0b0c0e] text-[#f3f4f6] antialiased selection:bg-[#159969]/30">
         <PwaProvider>
           <AppShell>{children}</AppShell>
         </PwaProvider>

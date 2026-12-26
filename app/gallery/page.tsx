@@ -2,7 +2,7 @@
 
 import React, { useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
-import { Images, Share2, Download, Trash2, ShieldCheck, AlertCircle } from 'lucide-react';
+import { Images, Share2, Download, Trash2 } from 'lucide-react';
 import { deleteExport, listExports, type ExportRecord } from '@/lib/storage/db';
 import { formatBytes, formatDuration } from '@/lib/media/naming';
 import { blobToFile, canShareFiles, downloadBlob, shareMediaFiles } from '@/lib/sharing/share';
@@ -40,65 +40,69 @@ function GalleryItemCard({
   };
 
   return (
-    <article className="rounded-3xl border border-white/[0.08] bg-[#131817] p-3.5 space-y-3">
-      {isVideo ? (
-        <video
-          src={url}
-          controls
-          playsInline
-          className="max-h-60 w-full rounded-2xl bg-black object-contain"
-        />
-      ) : (
-        <img
-          src={url}
-          alt={item.outputName}
-          className="max-h-60 w-full rounded-2xl bg-black/50 object-contain"
-        />
-      )}
-
-      <div className="space-y-0.5">
-        <p className="truncate text-sm font-semibold text-white">{item.outputName}</p>
-        <p className="text-[11px] text-zinc-400">
-          {formatBytes(item.outputSize)}
-          {item.width && item.height ? ` • ${item.width}×${item.height}` : ''}
-          {item.durationSec !== undefined ? ` • ${formatDuration(item.durationSec)}` : ''}
-          {` • ${item.presetOrMode}`}
-        </p>
+    <article className="overflow-hidden rounded-2xl border border-white/[0.08] bg-[#141619]">
+      <div className="bg-black">
+        {isVideo ? (
+          <video
+            src={url}
+            controls
+            playsInline
+            className="max-h-60 w-full object-contain"
+          />
+        ) : (
+          <img
+            src={url}
+            alt={item.outputName}
+            className="max-h-60 w-full object-contain"
+          />
+        )}
       </div>
 
-      <div className="flex items-center gap-2">
-        <button
-          type="button"
-          disabled={!canShare}
-          onClick={handleShare}
-          className={`flex min-h-[42px] flex-1 items-center justify-center gap-1.5 rounded-2xl px-3 text-xs font-semibold ${
-            canShare
-              ? 'bg-emerald-500 text-zinc-950 active:scale-[0.98]'
-              : 'bg-white/[0.05] text-zinc-500 cursor-not-allowed'
-          }`}
-        >
-          <Share2 className="h-3.5 w-3.5" />
-          Share
-        </button>
-        <button
-          type="button"
-          onClick={() => {
-            downloadBlob(item.blob!, item.outputName);
-            onStatus(`Saved "${item.outputName}".`);
-          }}
-          className="flex min-h-[42px] flex-1 items-center justify-center gap-1.5 rounded-2xl border border-white/10 bg-white/[0.04] px-3 text-xs font-semibold text-white active:scale-[0.98]"
-        >
-          <Download className="h-3.5 w-3.5" />
-          Save
-        </button>
-        <button
-          type="button"
-          onClick={() => onDelete(item.id)}
-          aria-label={`Delete ${item.outputName}`}
-          className="flex h-[42px] w-[42px] shrink-0 items-center justify-center rounded-2xl border border-red-400/20 bg-red-500/10 text-red-300 active:scale-95"
-        >
-          <Trash2 className="h-4 w-4" />
-        </button>
+      <div className="p-4 space-y-3">
+        <div className="min-w-0">
+          <p className="truncate text-[14px] font-medium text-[#f3f4f6]">{item.outputName}</p>
+          <p className="mt-0.5 text-[12px] text-[#9ca3af] tabular-nums">
+            {formatBytes(item.outputSize)}
+            {item.width && item.height ? ` · ${item.width}×${item.height}` : ''}
+            {item.durationSec !== undefined ? ` · ${formatDuration(item.durationSec)}` : ''}
+            {` · ${item.presetOrMode}`}
+          </p>
+        </div>
+
+        <div className="flex items-center gap-2">
+          <button
+            type="button"
+            disabled={!canShare}
+            onClick={handleShare}
+            className={`flex min-h-[42px] flex-1 items-center justify-center gap-1.5 rounded-xl px-3 text-[13px] font-medium transition-colors ${
+              canShare
+                ? 'bg-[#159969] text-white hover:bg-[#18ad77]'
+                : 'bg-[#1b1e22] text-[#737b86] cursor-not-allowed'
+            }`}
+          >
+            <Share2 className="h-3.5 w-3.5" />
+            Share
+          </button>
+          <button
+            type="button"
+            onClick={() => {
+              downloadBlob(item.blob!, item.outputName);
+              onStatus(`Saved "${item.outputName}".`);
+            }}
+            className="flex min-h-[42px] flex-1 items-center justify-center gap-1.5 rounded-xl border border-white/[0.1] bg-[#1b1e22] px-3 text-[13px] font-medium text-[#f3f4f6] hover:bg-[#23272c]"
+          >
+            <Download className="h-3.5 w-3.5" />
+            Save
+          </button>
+          <button
+            type="button"
+            onClick={() => onDelete(item.id)}
+            aria-label={`Delete ${item.outputName}`}
+            className="flex h-[42px] w-[42px] shrink-0 items-center justify-center rounded-xl border border-white/[0.09] bg-[#1b1e22] text-[#9ca3af] hover:text-[#e05252]"
+          >
+            <Trash2 className="h-4 w-4" />
+          </button>
+        </div>
       </div>
     </article>
   );
@@ -132,60 +136,55 @@ export default function GalleryPage() {
   };
 
   return (
-    <div className="space-y-4">
-      <div className="flex items-center justify-between">
-        <div>
-          <h1 className="text-xl font-semibold tracking-tight text-white">Local Gallery</h1>
-          <p className="text-xs text-zinc-400">
-            Processed media kept privately in your browser&apos;s IndexedDB
-          </p>
-        </div>
-        <span className="inline-flex items-center gap-1 rounded-full bg-white/[0.05] px-2.5 py-1 text-[11px] text-zinc-300">
-          <ShieldCheck className="h-3.5 w-3.5 text-emerald-400" />
-          On-Device
-        </span>
-      </div>
+    <div className="space-y-5">
+      <header className="space-y-1">
+        <h1 className="text-[22px] font-semibold tracking-[-0.02em] text-[#f3f4f6]">
+          Local Gallery
+        </h1>
+        <p className="text-[13px] text-[#9ca3af]">
+          Processed media stored privately on this device
+        </p>
+      </header>
 
       {statusMsg && (
-        <div className="flex items-start gap-2 rounded-2xl border border-emerald-500/25 bg-emerald-500/10 p-3 text-xs text-emerald-200">
-          <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
-          <span>{statusMsg}</span>
+        <div className="rounded-xl border border-[#159969]/30 bg-[#159969]/10 px-3.5 py-2.5 text-[13px] text-[#9ae6c5]">
+          {statusMsg}
         </div>
       )}
 
       {loading ? (
-        <div className="rounded-3xl border border-white/[0.08] bg-[#131817] p-8 text-center text-xs text-zinc-400">
+        <div className="rounded-2xl border border-white/[0.08] bg-[#141619] p-8 text-center text-[13px] text-[#9ca3af]">
           Loading local exports…
         </div>
       ) : items.length === 0 ? (
-        <div className="rounded-3xl border border-white/[0.08] bg-[#131817] p-8 text-center space-y-3">
-          <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl bg-emerald-500/10 text-emerald-400">
-            <Images className="h-5 w-5" />
+        <div className="rounded-2xl border border-white/[0.08] bg-[#141619] p-8 text-center space-y-3.5">
+          <div className="mx-auto flex h-11 w-11 items-center justify-center rounded-xl bg-[#1b1e22] text-[#9ca3af]">
+            <Images className="h-5 w-5 stroke-[1.75]" />
           </div>
-          <div>
-            <p className="text-sm font-semibold text-white">No saved exports yet</p>
-            <p className="mt-1 text-xs text-zinc-400">
-              Optimize a video or photo and StatusPro will show ready-to-share outputs here (when
-              local gallery saving is enabled in Settings).
+          <div className="space-y-1">
+            <p className="text-[15px] font-medium text-[#f3f4f6]">No saved exports yet</p>
+            <p className="mx-auto max-w-xs text-[13px] leading-[1.45] text-[#9ca3af]">
+              Processed videos and photos appear here for quick re-sharing when local gallery saving
+              is enabled.
             </p>
           </div>
-          <div className="flex justify-center gap-2 pt-1">
+          <div className="flex justify-center gap-2.5 pt-1">
             <Link
               href="/tools/video"
-              className="rounded-2xl bg-emerald-500 px-4 py-2.5 text-xs font-semibold text-zinc-950"
+              className="inline-flex min-h-[42px] items-center rounded-xl bg-[#159969] px-4 text-[13px] font-medium text-white"
             >
               Optimize Video
             </Link>
             <Link
               href="/tools/photo"
-              className="rounded-2xl border border-white/10 bg-white/[0.04] px-4 py-2.5 text-xs font-semibold text-white"
+              className="inline-flex min-h-[42px] items-center rounded-xl border border-white/[0.1] bg-[#1b1e22] px-4 text-[13px] font-medium text-[#f3f4f6]"
             >
               Optimize Photo
             </Link>
           </div>
         </div>
       ) : (
-        <div className="space-y-3">
+        <div className="space-y-3.5">
           {items.map((item) => (
             <GalleryItemCard
               key={item.id}

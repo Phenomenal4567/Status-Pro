@@ -3,7 +3,7 @@
 import React from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { Home, Images, Clock, Settings, ShieldCheck, WifiOff, RefreshCw } from 'lucide-react';
+import { Home, Images, Clock, Settings, WifiOff, RefreshCw } from 'lucide-react';
 import { usePwa } from './PwaProvider';
 
 const NAV_ITEMS = [
@@ -18,40 +18,60 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const { isOnline, updateAvailable, applyUpdate } = usePwa();
 
   return (
-    <div className="min-h-dvh flex flex-col bg-[#090b0b] text-[#f4f7f6]">
-      <header className="sticky top-0 z-30 border-b border-white/[0.07] bg-[#090b0b]/85 backdrop-blur-xl pt-safe">
-        <div className="mx-auto flex h-13 max-w-lg items-center justify-between px-4">
-          <Link href="/" className="flex items-center gap-2.5">
-            <span className="flex h-8 w-8 items-center justify-center rounded-xl bg-emerald-500/15 ring-1 ring-emerald-400/30">
-              <span className="h-2.5 w-2.5 rounded-full bg-emerald-400" />
+    <div className="min-h-dvh flex flex-col bg-[#0b0c0e] text-[#f3f4f6]">
+      <header className="sticky top-0 z-30 border-b border-white/[0.07] bg-[#0b0c0e]/92 backdrop-blur-md pt-safe">
+        <div className="mx-auto flex h-12 max-w-lg items-center justify-between px-4">
+          <Link href="/" className="flex items-center gap-2.5 focus:outline-none">
+            <svg
+              width="24"
+              height="24"
+              viewBox="0 0 24 24"
+              fill="none"
+              aria-hidden="true"
+              className="shrink-0"
+            >
+              <rect
+                x="1"
+                y="1"
+                width="22"
+                height="22"
+                rx="6"
+                fill="#141619"
+                stroke="rgba(255,255,255,0.12)"
+                strokeWidth="1"
+              />
+              <circle
+                cx="12"
+                cy="12"
+                r="6.5"
+                stroke="rgba(255,255,255,0.14)"
+                strokeWidth="1.75"
+              />
+              <path
+                d="M12 5.5A6.5 6.5 0 1 1 6.37 15.25"
+                stroke="#2cc289"
+                strokeWidth="1.75"
+                strokeLinecap="round"
+              />
+              <path d="M10.5 9.4L14.8 12L10.5 14.6V9.4Z" fill="#f3f4f6" />
+            </svg>
+            <span className="text-[15px] font-semibold tracking-[-0.015em] text-[#f3f4f6]">
+              StatusPro
             </span>
-            <div>
-              <span className="block text-[15px] font-semibold tracking-tight text-white">
-                StatusPro
-              </span>
-              <span className="block text-[10px] font-medium text-zinc-400">
-                On-Device Media Studio
-              </span>
-            </div>
           </Link>
 
           <div className="flex items-center gap-2">
-            {!isOnline && (
+            {!isOnline ? (
               <span
-                className="inline-flex items-center gap-1 rounded-full bg-amber-500/15 px-2.5 py-1 text-[11px] font-medium text-amber-300 ring-1 ring-amber-400/25"
-                title="Working offline — all processing runs on your device"
+                className="inline-flex items-center gap-1.5 rounded-lg border border-[#d99b26]/30 bg-[#d99b26]/10 px-2 py-0.5 text-[11px] font-medium text-[#e5b34c]"
+                title="Working offline — all processing runs locally on this device"
               >
                 <WifiOff className="h-3 w-3" />
                 Offline
               </span>
+            ) : (
+              <span className="text-[11px] font-medium text-[#737b86]">On-Device</span>
             )}
-            <span
-              className="inline-flex items-center gap-1 rounded-full bg-emerald-500/10 px-2.5 py-1 text-[11px] font-medium text-emerald-300 ring-1 ring-emerald-400/20"
-              title="Zero uploads — private local processing"
-            >
-              <ShieldCheck className="h-3.5 w-3.5" />
-              Local
-            </span>
           </div>
         </div>
 
@@ -60,24 +80,24 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             <button
               type="button"
               onClick={applyUpdate}
-              className="flex w-full items-center justify-center gap-2 rounded-xl bg-emerald-500/15 px-3 py-2 text-xs font-medium text-emerald-200 ring-1 ring-emerald-400/30 active:scale-[0.99]"
+              className="flex min-h-[38px] w-full items-center justify-center gap-2 rounded-xl border border-[#159969]/35 bg-[#159969]/12 px-3 py-1.5 text-[12px] font-medium text-[#8be5be] transition-colors active:bg-[#159969]/20"
             >
               <RefreshCw className="h-3.5 w-3.5" />
-              New StatusPro version ready — Tap to update
+              Update available — Tap to reload
             </button>
           </div>
         )}
       </header>
 
-      <main className="mx-auto w-full max-w-lg flex-1 px-4 pt-4 pb-nav-safe">
+      <main className="mx-auto w-full max-w-lg flex-1 px-4 pt-5 pb-nav-safe">
         {children}
       </main>
 
       <nav
         aria-label="Primary Navigation"
-        className="fixed inset-x-0 bottom-0 z-40 border-t border-white/[0.08] bg-[#0b0e0d]/92 backdrop-blur-xl pb-safe"
+        className="fixed inset-x-0 bottom-0 z-40 border-t border-white/[0.08] bg-[#0e1013]/95 backdrop-blur-md pb-safe"
       >
-        <div className="mx-auto grid max-w-lg grid-cols-4 px-2 pt-2">
+        <div className="mx-auto grid max-w-lg grid-cols-4 px-2 pt-1.5">
           {NAV_ITEMS.map(({ href, label, icon: Icon }) => {
             const active =
               href === '/'
@@ -88,14 +108,14 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                 key={href}
                 href={href}
                 aria-current={active ? 'page' : undefined}
-                className={`flex min-h-[48px] flex-col items-center justify-center gap-1 rounded-2xl px-2 py-1.5 transition-colors ${
+                className={`flex min-h-[48px] flex-col items-center justify-center gap-1 rounded-xl px-2 py-1 transition-colors ${
                   active
-                    ? 'text-emerald-400'
-                    : 'text-zinc-400 hover:text-zinc-200 active:text-white'
+                    ? 'text-[#2cc289]'
+                    : 'text-[#8b939e] hover:text-[#d1d5db] active:text-white'
                 }`}
               >
-                <Icon className={`h-5 w-5 ${active ? 'stroke-[2.25]' : 'stroke-[1.75]'}`} />
-                <span className="text-[11px] font-medium tracking-tight">{label}</span>
+                <Icon className={`h-[20px] w-[20px] ${active ? 'stroke-[2.15]' : 'stroke-[1.7]'}`} />
+                <span className="text-[10px] font-medium tracking-[0.01em]">{label}</span>
               </Link>
             );
           })}

@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useState } from 'react';
-import { Share, PlusSquare, CheckCircle2, Smartphone, ChevronDown, ChevronUp } from 'lucide-react';
+import { Share, PlusSquare, Check, Smartphone, ChevronDown, ChevronUp } from 'lucide-react';
 import { usePwa } from './PwaProvider';
 
 export function IosInstallGuide({ defaultOpen = false }: { defaultOpen?: boolean }) {
@@ -10,83 +10,81 @@ export function IosInstallGuide({ defaultOpen = false }: { defaultOpen?: boolean
 
   if (isStandalone) {
     return (
-      <div className="rounded-2xl border border-emerald-500/20 bg-emerald-500/[0.06] p-3.5 text-xs text-emerald-200 flex items-center gap-2.5">
-        <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-400" />
-        <span>
-          Installed as a Home Screen app. StatusPro runs offline after initial asset caching.
-        </span>
+      <div className="flex items-center gap-2.5 rounded-2xl border border-white/[0.08] bg-[#141619] px-4 py-3 text-[13px] text-[#9ca3af]">
+        <Check className="h-4 w-4 shrink-0 text-[#2cc289]" />
+        <span>Installed as a Home Screen app. Ready for offline use.</span>
       </div>
     );
   }
 
   return (
-    <div className="rounded-2xl border border-white/[0.08] bg-[#131817] overflow-hidden">
+    <div className="overflow-hidden rounded-2xl border border-white/[0.08] bg-[#141619]">
       <button
         type="button"
         onClick={() => setOpen((v) => !v)}
-        className="flex w-full items-center justify-between gap-3 px-4 py-3.5 text-left active:bg-white/[0.03]"
+        className="flex min-h-[54px] w-full items-center justify-between gap-3 px-4 py-3 text-left transition-colors active:bg-white/[0.03]"
       >
-        <div className="flex items-center gap-3">
-          <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-emerald-500/12 text-emerald-400">
-            <Smartphone className="h-4 w-4" />
+        <div className="flex items-center gap-3 min-w-0">
+          <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-[#1b1e22] text-[#9ca3af]">
+            <Smartphone className="h-4 w-4 stroke-[1.75]" />
           </span>
-          <div>
-            <p className="text-sm font-medium text-white">Install on iPhone Home Screen</p>
-            <p className="text-xs text-zinc-400">
+          <div className="min-w-0">
+            <p className="text-[14px] font-medium text-[#f3f4f6]">Add to iPhone Home Screen</p>
+            <p className="truncate text-[12px] text-[#737b86]">
               {isIosSafari
                 ? 'Safari detected — install for full-screen offline use'
-                : 'Open in iPhone Safari to install as a standalone PWA'}
+                : 'Open in iPhone Safari to install'}
             </p>
           </div>
         </div>
         {open ? (
-          <ChevronUp className="h-4 w-4 shrink-0 text-zinc-400" />
+          <ChevronUp className="h-4 w-4 shrink-0 text-[#737b86]" />
         ) : (
-          <ChevronDown className="h-4 w-4 shrink-0 text-zinc-400" />
+          <ChevronDown className="h-4 w-4 shrink-0 text-[#737b86]" />
         )}
       </button>
 
       {open && (
-        <div className="border-t border-white/[0.06] px-4 py-3.5 space-y-3 text-xs text-zinc-300">
+        <div className="border-t border-white/[0.07] px-4 py-3.5 space-y-3 text-[13px] text-[#9ca3af]">
           <ol className="space-y-2.5">
             <li className="flex items-start gap-2.5">
-              <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-emerald-500/15 text-[11px] font-semibold text-emerald-300">
-                1
+              <span className="mt-0.5 w-4 shrink-0 text-[12px] font-medium text-[#737b86] tabular-nums">
+                1.
               </span>
               <span>
-                Open StatusPro in <strong>Safari</strong> on your iPhone while connected to the internet.
+                Open StatusPro in <strong className="font-medium text-[#f3f4f6]">Safari</strong> on
+                your iPhone while online.
               </span>
             </li>
             <li className="flex items-start gap-2.5">
-              <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-emerald-500/15 text-[11px] font-semibold text-emerald-300">
-                2
+              <span className="mt-0.5 w-4 shrink-0 text-[12px] font-medium text-[#737b86] tabular-nums">
+                2.
               </span>
               <span className="inline-flex flex-wrap items-center gap-1">
-                Tap the Safari <Share className="inline h-3.5 w-3.5 text-emerald-400" />{' '}
-                <strong>Share</strong> button in the bottom toolbar.
+                Tap <Share className="inline h-3.5 w-3.5 text-[#2cc289]" />{' '}
+                <strong className="font-medium text-[#f3f4f6]">Share</strong> in Safari&apos;s toolbar.
               </span>
             </li>
             <li className="flex items-start gap-2.5">
-              <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-emerald-500/15 text-[11px] font-semibold text-emerald-300">
-                3
+              <span className="mt-0.5 w-4 shrink-0 text-[12px] font-medium text-[#737b86] tabular-nums">
+                3.
               </span>
               <span className="inline-flex flex-wrap items-center gap-1">
-                Scroll down and tap <PlusSquare className="inline h-3.5 w-3.5 text-emerald-400" />{' '}
-                <strong>Add to Home Screen</strong>, then tap <strong>Add</strong>.
+                Tap <PlusSquare className="inline h-3.5 w-3.5 text-[#2cc289]" />{' '}
+                <strong className="font-medium text-[#f3f4f6]">Add to Home Screen</strong>, then{' '}
+                <strong className="font-medium text-[#f3f4f6]">Add</strong>.
               </span>
             </li>
             <li className="flex items-start gap-2.5">
-              <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-emerald-500/15 text-[11px] font-semibold text-emerald-300">
-                4
+              <span className="mt-0.5 w-4 shrink-0 text-[12px] font-medium text-[#737b86] tabular-nums">
+                4.
               </span>
               <span>
-                Launch StatusPro from your Home Screen once while online (and optionally pre-cache the fallback engine in <strong>Settings</strong>) so it works completely offline afterward.
+                Open once while online (and optionally cache the fallback engine in{' '}
+                <strong className="font-medium text-[#f3f4f6]">Settings</strong>) for offline use.
               </span>
             </li>
           </ol>
-          <p className="rounded-xl bg-white/[0.03] px-3 py-2 text-[11px] text-zinc-400">
-            Note: First installation and initial asset caching require an internet connection. Once cached, your photos and videos are processed 100% locally on your iPhone.
-          </p>
         </div>
       )}
     </div>

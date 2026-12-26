@@ -19,7 +19,7 @@ describe('FFmpeg.wasm Fallback Argument Builder', () => {
     expect(args).toContain('+faststart');
   });
 
-  it('preserves audio sync and applies rotate + crop + scale filters cleanly on edits', () => {
+  it('preserves audio sync and places -ss before -i for O(N) fast accurate seeking on edits', () => {
     const { args, streamCopied } = buildFfmpegArgs('in.mp4', 'out.mp4', {
       file: dummyBlob,
       outputFormat: 'mp4',
@@ -36,6 +36,7 @@ describe('FFmpeg.wasm Fallback Argument Builder', () => {
     });
 
     expect(streamCopied).toBe(false);
+    expect(args.indexOf('-ss')).toBeLessThan(args.indexOf('-i'));
     expect(args).toContain('-vf');
     const vfIdx = args.indexOf('-vf');
     expect(args[vfIdx + 1]).toContain('transpose=1');
@@ -45,6 +46,26 @@ describe('FFmpeg.wasm Fallback Argument Builder', () => {
     expect(args).toContain('aac');
     expect(args).toContain('-pix_fmt');
     expect(args).toContain('yuv420p');
+  });
+
+  it('stream-copies compatible AAC audio during non-trimmed MP4 video transcode', () => {
+    const { args, streamCopied, audioStreamCopied } = buildFfmpegArgs('in.mp4', 'out.mp4', {
+      file: dummyBlob,
+      outputFormat: 'mp4',
+      preferStreamCopy: false,
+      targetWidth: 1920,
+      targetHeight: 1080,
+      sourceWidth: 3840,
+      sourceHeight: 2160,
+      sourceAudioCodec: 'aac',
+      targetBitrateBps: 7_500_000,
+      preserveAudio: true,
+    });
+
+    expect(streamCopied).toBe(false);
+    expect(audioStreamCopied).toBe(true);
+    const caIdx = args.indexOf('-c:a');
+    expect(args[caIdx + 1]).toBe('copy');
   });
 
   it('strips audio only when preserveAudio is false', () => {
